@@ -856,6 +856,21 @@ describe("裝置", () => {
     ]);
   });
 
+  it("資料缺口: a key in neither blocker list is one 擋路未確認, listing each device that uses it", () => {
+    const raw = rawFixture("level_act16d5_ex06");
+    for (const token of raw.predefines!.tokenInsts!) {
+      if (token.inst.characterKey === "trap_001_crate") token.inst.characterKey = "trap_999_new";
+    }
+    const level = convertLevel("WR-EX-6", raw, enemyCatalog(), { onUnknownDevice: () => {} });
+    expect(level.dataGaps).toEqual([
+      { kind: "unknownBlocker", key: "trap_999_new", devices: [0, 1, 2] },
+    ]);
+  });
+
+  it("資料缺口: a level the site knows wholly has none", () => {
+    expect(loadFixtureLevel("level_act16d5_ex06").dataGaps).toEqual([]);
+  });
+
   it("every device key of the fixture levels is in one of the blocker lists", () => {
     const unknown: string[] = [];
     for (const name of fixtureLevelNames()) {

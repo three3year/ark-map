@@ -199,6 +199,24 @@ export interface Level {
   devices: Device[];
   /** 隱藏組來源 by 隱藏組 tag, in theme-table order; tags without a source are absent. */
   hiddenGroupSources: Record<string, HiddenGroupSource[]>;
+  /** 資料缺口 of the whole level file, in the order the pipeline met them; one per kind and value. */
+  dataGaps: DataGap[];
+}
+
+/** 資料缺口: something in the level file the site does not know yet, handled by a default. */
+export type DataGap = UnknownBlockerGap;
+
+export type DataGapKind = DataGap["kind"];
+
+/** A 資料缺口 about some of the level's devices: selecting one of them shows it. */
+export type DeviceDataGap = Extract<DataGap, { devices: DeviceIndex[] }>;
+
+/** 擋路未確認: a device key in neither blocker list, taken as not blocking. */
+export interface UnknownBlockerGap {
+  kind: "unknownBlocker";
+  key: string;
+  /** Every device of the level with this key. */
+  devices: DeviceIndex[];
 }
 
 /** 隱藏組來源: a 集成戰略 item of the level's theme that opens or closes a 隱藏組. */

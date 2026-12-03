@@ -1,6 +1,7 @@
 // 介面文字(繁中)。All user-facing text lives here.
 import type {
   AreaKind,
+  DeviceDataGap,
   EnemyAttributeField,
   HiddenGroupSourceKind,
   KnownModifierKey,
@@ -13,6 +14,7 @@ import type {
   Adjustment,
   AttributeTooltip,
   AttributeValue,
+  DataGapGroup,
   EnemyAttributeKey,
 } from "./panelContent.ts";
 import type { TerrainIcon } from "./terrain.ts";
@@ -334,6 +336,20 @@ export const strings = {
     ]
       .filter((part) => part !== null)
       .join(", "),
+  dataGap: "資料缺口",
+  dataGapIntro: "資料缺口:本站還不認得的資料,先用預設處理,相關結果可能不準。",
+  dataGapGroups: {
+    movement: "可能影響敵人位置",
+    display: "只影響顯示",
+  } satisfies Record<DataGapGroup, string>,
+  /** A 資料缺口's line in the tooltip, by its kind. */
+  dataGapItems: {
+    unknownBlocker: (device: string) => `是否擋路未確認:${device}(當作不擋路)`,
+  },
+  /** The line a selected device gets for a 資料缺口 that lists it. */
+  deviceDataGaps: {
+    unknownBlocker: "是否擋路未確認(當作不擋路)",
+  } satisfies Record<DeviceDataGap["kind"], string>,
   deselect: "取消選取",
   stow: "收起",
   show: "顯示",

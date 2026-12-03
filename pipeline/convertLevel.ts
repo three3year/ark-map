@@ -8,6 +8,8 @@ import {
   withoutNames,
   type ActionType,
   type CheckpointType,
+  type DataGap,
+  type DeviceIndex,
   type DeviceInfo,
   type Direction,
   type LevelFile,
@@ -416,18 +418,34 @@ export type UnknownDeviceHandler = (key: string) => void;
 const warnUnknownDevice: UnknownDeviceHandler = (key) =>
   console.warn(`裝置 ${key} 不在擋路或不擋路清單(pipeline/deviceKinds.ts),當作不擋路`);
 
+/** A level's 資料缺口 as conversion meets them: one per kind and value, in the order met. */
+class DataGaps {
+  readonly list: DataGap[] = [];
+
+  /**
+   * A device of `key`, in neither blocker list, at `index` of `Level.devices`. True when it is
+   * the first of its key.
+   */
+  unknownBlocker(key: string, index: DeviceIndex): boolean {
+    const gap = this.list.find((g) => g.kind === "unknownBlocker" && g.key === key);
+    if (gap) gap.devices.push(index);
+    else this.list.push({ kind: "unknownBlocker", key, devices: [index] });
+    return !gap;
+  }
+}
+
 function convertDevices(
   raw: RawLevel,
   map: LevelMap,
   devices: DeviceCatalog,
   decode: Decode,
+  gaps: DataGaps,
   onUnknownDevice: UnknownDeviceHandler,
   onUnknownRangeId: UnknownRangeIdHandler,
 ): Device[] {
   const tokens = (raw.predefines?.tokenInsts ?? []).filter(
     (t) => !devices.controllers.has(t.inst.characterKey),
   );
-  const unknown = new Set<string>();
   const effects: EffectContext = {
     tables: devices.effects,
     map,
@@ -437,13 +455,12 @@ function convertDevices(
     },
     onUnknownRangeId,
   };
-  return tokens.map((token) => {
+  return tokens.map((token, index) => {
     const { alias, inst, position, hidden } = token;
     const key = inst.characterKey;
     const direction = decode("direction", token.direction);
     const blocker = blockerKeys.has(key);
-    if (!blocker && !nonBlockerKeys.has(key) && !unknown.has(key)) {
-      unknown.add(key);
+    if (!blocker && !nonBlockerKeys.has(key) && gaps.unknownBlocker(key, index as DeviceIndex)) {
       onUnknownDevice(key);
     }
     const info = devices.info.get(key);
@@ -512,6 +529,7 @@ export function convertLevel(
     .filter((a) => isSpawn(a) && !listed.has(a.key) && catalog.levels.has(a.key))
     .map((a): RawEnemyDbRef => ({ useDb: true, id: a.key, level: 0, overwrittenData: null }));
   const map = convertMap(raw.mapData, decode);
+  const gaps = new DataGaps();
   return {
     levelId,
     options: { characterLimit, maxLifePoint, initialCost, maxCost, moveMultiplier },
@@ -529,8 +547,9 @@ export function convertLevel(
     enemies: Object.fromEntries(
       [...refs, ...branchOnly].map((ref) => [ref.id, resolveEnemy(catalog, ref, decode)]),
     ),
-    devices: convertDevices(raw, map, devices, decode, onUnknownDevice, onUnknownRangeId),
+    devices: convertDevices(raw, map, devices, decode, gaps, onUnknownDevice, onUnknownRangeId),
     hiddenGroupSources: levelHiddenGroupSources(hiddenGroupSources, levelId, hiddenGroupTags(raw)),
+    dataGaps: gaps.list,
   };
 }
 

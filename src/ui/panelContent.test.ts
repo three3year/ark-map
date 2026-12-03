@@ -4,6 +4,7 @@ import { markedSwitches, spawnPlan } from "../timeline/index.ts";
 import {
   variantModifiers,
   type Action,
+  type DeviceIndex,
   type Difficulty,
   type Level,
   type Modifier,
@@ -13,6 +14,8 @@ import {
   branchLabel,
   candidateLabel,
   conditionalText,
+  dataGapTooltip,
+  deviceDataGapLines,
   hiddenGroupText,
   levelNumbers,
   modifierLines,
@@ -693,5 +696,43 @@ describe("攻擊範圍", () => {
     const crossbow = loadFixtureLevel("level_main_04-04").enemies["enemy_1012_dcross"]!;
     expect(attackRadius({ ...crossbow, rangeRadius: 0 }, [])).toBeNull();
     expect(attackRadius({ ...crossbow, rangeRadius: -1 }, [])).toBeNull();
+  });
+});
+
+describe("資料缺口", () => {
+  /** WR-EX-6 with its three 障礙物 (trap_001_crate) as if in neither blocker list. */
+  const unknownCrates = (): Level => ({
+    ...loadFixtureLevel("level_act16d5_ex06"),
+    dataGaps: [
+      { kind: "unknownBlocker", key: "trap_001_crate", devices: [0, 1, 2] as DeviceIndex[] },
+    ],
+  });
+
+  it("擋路未確認 only: the opening line, then 可能影響敵人位置 with one line, no 只影響顯示", () => {
+    expect(dataGapTooltip(unknownCrates())).toEqual({
+      intro: "資料缺口:本站還不認得的資料,先用預設處理,相關結果可能不準。",
+      groups: [{ title: "可能影響敵人位置", items: ["是否擋路未確認:障礙物(當作不擋路)"] }],
+    });
+  });
+
+  it("a level with none has no tooltip", () => {
+    expect(dataGapTooltip(loadFixtureLevel("level_act16d5_ex06"))).toBeNull();
+  });
+
+  it("a selected device a 擋路未確認 lists gets its line", () => {
+    expect(deviceDataGapLines(unknownCrates(), 1 as DeviceIndex)).toEqual([
+      "是否擋路未確認(當作不擋路)",
+    ]);
+  });
+
+  it("a selected device no 資料缺口 lists gets none, though it shares their key", () => {
+    const level = unknownCrates();
+    level.dataGaps = [
+      { kind: "unknownBlocker", key: "trap_001_crate", devices: [0] as DeviceIndex[] },
+    ];
+    expect(deviceDataGapLines(level, 2 as DeviceIndex)).toEqual([]);
+    expect(deviceDataGapLines(loadFixtureLevel("level_act16d5_ex06"), 0 as DeviceIndex)).toEqual(
+      [],
+    );
   });
 });

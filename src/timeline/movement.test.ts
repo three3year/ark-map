@@ -95,6 +95,7 @@ function level(rows: string[], route: TestRoute, timing: TestTiming = {}): Level
     ],
     extraRoutes: [],
     hiddenGroupSources: {},
+    dataGaps: [],
     branches: [],
     devices,
     waves: [

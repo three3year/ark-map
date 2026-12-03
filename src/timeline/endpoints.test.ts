@@ -227,6 +227,7 @@ function corridorLevel(routes: Pick<Route, "start" | "end" | "checkpoints">[]): 
     })),
     extraRoutes: [],
     hiddenGroupSources: {},
+    dataGaps: [],
     branches: [],
     devices: [],
     waves: [
