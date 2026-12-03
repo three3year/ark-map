@@ -345,6 +345,7 @@ export const strings = {
   /** A 資料缺口's line in the tooltip, by its kind. */
   dataGapItems: {
     unknownBlocker: (device: string) => `是否擋路未確認:${device}(當作不擋路)`,
+    unknownModifier: (key: string) => `不認得的難度修正:${key}`,
     hiddenGroupSourceMissing: (item: string) => `隱藏組來源缺漏:${item}`,
   },
   /** The line a selected device gets for a 資料缺口 that lists it. */

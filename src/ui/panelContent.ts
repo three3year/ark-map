@@ -547,6 +547,7 @@ export type DataGapGroup = (typeof dataGapGroups)[number];
 /** Within a group, gaps are listed kind by kind in this order, each kind in the pipeline's. */
 const dataGapOrder: Record<DataGapKind, number> = {
   unknownBlocker: 0,
+  unknownModifier: 3,
   hiddenGroupSourceMissing: 4,
 };
 
@@ -564,6 +565,8 @@ function dataGapLine(level: Level, gap: DataGap): { group: DataGapGroup; text: s
         group: "movement",
         text: strings.dataGapItems.unknownBlocker(gapDeviceName(level, gap)),
       };
+    case "unknownModifier":
+      return { group: "movement", text: strings.dataGapItems.unknownModifier(gap.key) };
     case "hiddenGroupSourceMissing":
       return { group: "display", text: strings.dataGapItems.hiddenGroupSourceMissing(gap.name) };
   }

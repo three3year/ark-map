@@ -4,6 +4,7 @@ import {
   checkpointTypes,
   directions,
   enemyAttributeFields,
+  isKnownModifierKey,
   isSpawn,
   withoutNames,
   type ActionType,
@@ -359,9 +360,10 @@ function maskDifficulties(mask: RawEnum): Difficulty[] {
   return allDifficulties.filter((d) => names.includes(d));
 }
 
-function convertModifier(raw: RawRune, onUnknown: UnknownEnumHandler): Modifier {
+function convertModifier(raw: RawRune, onUnknown: UnknownEnumHandler, gaps: DataGaps): Modifier {
   const mask = raw.difficultyMask;
   if (typeof mask === "number" && (mask & ~knownMaskBits) !== 0) onUnknown("difficultyMask", mask);
+  if (!isKnownModifierKey(raw.key)) gaps.unknownModifier(raw.key);
   return {
     difficulties: maskDifficulties(mask),
     key: raw.key,
@@ -436,6 +438,13 @@ class DataGaps {
     if (gap) gap.devices.push(index);
     else this.list.push({ kind: "unknownBlocker", key, devices: [index] });
     return !gap;
+  }
+
+  /** A 難度修正 key not on the known list, so not applied. */
+  unknownModifier(key: string): void {
+    if (!this.list.some((g) => g.kind === "unknownModifier" && g.key === key)) {
+      this.list.push({ kind: "unknownModifier", key });
+    }
   }
 
   /** Items switching the level's 隱藏組, left out of its 隱藏組來源 for their kind; each once. */
@@ -547,7 +556,7 @@ export function convertLevel(
   return {
     levelId,
     options: { characterLimit, maxLifePoint, initialCost, maxCost, moveMultiplier },
-    modifiers: (raw.runes ?? []).map((r) => convertModifier(r, onUnknownEnum)),
+    modifiers: (raw.runes ?? []).map((r) => convertModifier(r, onUnknownEnum, gaps)),
     map,
     routes: (raw.routes ?? []).map(route),
     extraRoutes: (raw.extraRoutes ?? []).map(route),
