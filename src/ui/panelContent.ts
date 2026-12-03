@@ -550,6 +550,7 @@ export type DataGapGroup = (typeof dataGapGroups)[number];
 const dataGapOrder: Record<DataGapKind, number> = {
   unknownBlocker: 0,
   unknownEnum: 1,
+  unclearEffect: 2,
   unknownModifier: 3,
   hiddenGroupSourceMissing: 4,
 };
@@ -570,6 +571,11 @@ function dataGapLine(level: Level, gap: DataGap): { group: DataGapGroup; text: s
       };
     case "unknownEnum":
       return unknownEnumLine(gap);
+    case "unclearEffect":
+      return {
+        group: "display",
+        text: strings.dataGapItems.unclearEffect(gapDeviceName(level, gap)),
+      };
     case "unknownModifier":
       return { group: "movement", text: strings.dataGapItems.unknownModifier(gap.key) };
     case "hiddenGroupSourceMissing":

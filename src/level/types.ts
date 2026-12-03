@@ -205,7 +205,11 @@ export interface Level {
 
 /** 資料缺口: something in the level file the site does not know yet, handled by a default. */
 export type DataGap =
-  UnknownBlockerGap | UnknownEnumGap | UnknownModifierGap | HiddenGroupSourceMissingGap;
+  | UnknownBlockerGap
+  | UnknownEnumGap
+  | UnclearEffectGap
+  | UnknownModifierGap
+  | HiddenGroupSourceMissingGap;
 
 export type DataGapKind = DataGap["kind"];
 
@@ -240,6 +244,20 @@ export interface UnknownEnumGap {
   kind: "unknownEnum";
   field: GapEnumField;
   value: number | string;
+}
+
+/**
+ * 作用範圍不明: devices whose 作用範圍 may be missing from the map: their key's range id is not in
+ * the range table, or their facing or 階段 has no known name.
+ */
+export interface UnclearEffectGap {
+  kind: "unclearEffect";
+  key: string;
+  /**
+   * The devices affected, in level order: every device of the key for a missing range id, only
+   * those with the unknown facing or 階段 otherwise.
+   */
+  devices: DeviceIndex[];
 }
 
 /** 不認得的難度修正: a 難度修正 key not on the known list, not applied. */

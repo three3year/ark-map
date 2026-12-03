@@ -1135,6 +1135,62 @@ describe("作用範圍", () => {
     expect(facilities.map((d) => d.effectCells)).toEqual([[], []]);
   });
 
+  it("資料缺口: a range id the range table lacks is one 作用範圍不明, listing every device of the key", () => {
+    const { cn, tw } = rawCharacterTables();
+    cn["trap_271_fowstn"]!.phases = [{ rangeId: "x-404" }, { rangeId: null }];
+    const raw = rawFixture("level_main_16-02");
+    const second = raw.predefines!.tokenInsts!.find((t) => t.alias === "trap_271_fowstn#2")!;
+    second.inst.phase = "PHASE_1";
+    const unknown: string[] = [];
+    const level = convertLevel("16-2", raw, enemyCatalog(), {
+      devices: buildDeviceCatalog(new Set(), {
+        names: { cn, tw },
+        effects: fixtureEffectTables(cn),
+      }),
+      onUnknownRangeId: (rangeId) => unknown.push(rangeId),
+    });
+    expect(unknown).toEqual(["x-404"]);
+    expect(level.devices.map((d) => d.alias)).toEqual([
+      "trap_270_spawnp#1",
+      "trap_271_fowstn#1",
+      "trap_271_fowstn#2",
+      "trap_272_nomstn#1",
+      "trap_272_nomstn#2",
+    ]);
+    expect(level.dataGaps).toEqual([
+      { kind: "unclearEffect", key: "trap_271_fowstn", devices: [1, 2] },
+    ]);
+  });
+
+  it("資料缺口: an unknown facing is a 作用範圍不明 of that device alone, not an unknown enum", () => {
+    const raw = rawFixture("level_main_05-10");
+    const token = raw.predefines!.tokenInsts!.find((t) => t.alias === "trap_007_ballis#8")!;
+    token.direction = 9;
+    const level = convertLevel("5-10", raw, enemyCatalog(), {
+      devices: fixtureDeviceCatalog(),
+      onUnknownEnum: () => {},
+    });
+    const index = level.devices.findIndex((d) => d.alias === "trap_007_ballis#8");
+    expect(level.devices.filter((d) => d.key === "trap_007_ballis").length).toBeGreaterThan(1);
+    expect(level.dataGaps).toEqual([
+      { kind: "unclearEffect", key: "trap_007_ballis", devices: [index] },
+    ]);
+  });
+
+  it("資料缺口: an unknown 階段 is a 作用範圍不明 of those devices alone", () => {
+    const raw = rawFixture("level_main_16-02");
+    const second = raw.predefines!.tokenInsts!.find((t) => t.alias === "trap_271_fowstn#2")!;
+    second.inst.phase = 5;
+    const level = convertLevel("16-2", raw, enemyCatalog(), {
+      devices: fixtureDeviceCatalog(),
+      onUnknownEnum: () => {},
+    });
+    const index = level.devices.findIndex((d) => d.alias === "trap_271_fowstn#2");
+    expect(level.dataGaps).toEqual([
+      { kind: "unclearEffect", key: "trap_271_fowstn", devices: [index] },
+    ]);
+  });
+
   it.each([5, "PHASE_5"])(
     "a device at an unknown 階段 (%s) gets none, and the 階段 is warned about",
     (phase) => {

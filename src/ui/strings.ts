@@ -350,12 +350,14 @@ export const strings = {
     passableMask: (value: number | string) => `不認得的地形通行設定:${value}(當作不能走)`,
     /** A 不認得的列舉值 of a field with no line of its own. */
     unknownEnum: (field: string, value: number | string) => `不認得的資料:${field} = ${value}`,
+    unclearEffect: (device: string) => `作用範圍不明:${device}`,
     unknownModifier: (key: string) => `不認得的難度修正:${key}`,
     hiddenGroupSourceMissing: (item: string) => `隱藏組來源缺漏:${item}`,
   },
   /** The line a selected device gets for a 資料缺口 that lists it. */
   deviceDataGaps: {
     unknownBlocker: "是否擋路未確認(當作不擋路)",
+    unclearEffect: "作用範圍不明",
   } satisfies Record<DeviceDataGap["kind"], string>,
   deselect: "取消選取",
   stow: "收起",

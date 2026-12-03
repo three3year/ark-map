@@ -792,6 +792,45 @@ describe("資料缺口", () => {
     );
   });
 
+  /** WR-EX-6 whose second 障礙物 has an unknown facing, given first, then the crates' 擋路未確認. */
+  const unclearCrate = (): Level => {
+    const level = unknownCrates();
+    level.dataGaps = [
+      { kind: "unclearEffect", key: "trap_001_crate", devices: [1] as DeviceIndex[] },
+      ...level.dataGaps,
+    ];
+    return level;
+  };
+
+  it("作用範圍不明 goes under 只影響顯示, after 可能影響敵人位置", () => {
+    expect(dataGapTooltip(unclearCrate())!.groups).toEqual([
+      { title: "可能影響敵人位置", items: ["是否擋路未確認:障礙物(當作不擋路)"] },
+      { title: "只影響顯示", items: ["作用範圍不明:障礙物"] },
+    ]);
+  });
+
+  it("作用範圍不明 alone: only 只影響顯示", () => {
+    const level = unclearCrate();
+    level.dataGaps = level.dataGaps.filter((g) => g.kind === "unclearEffect");
+    expect(dataGapTooltip(level)!.groups).toEqual([
+      { title: "只影響顯示", items: ["作用範圍不明:障礙物"] },
+    ]);
+  });
+
+  it("a selected device a 作用範圍不明 lists gets its line; one of the same key it does not list gets none", () => {
+    const level = unclearCrate();
+    level.dataGaps = level.dataGaps.filter((g) => g.kind === "unclearEffect");
+    expect(deviceDataGapLines(level, 1 as DeviceIndex)).toEqual(["作用範圍不明"]);
+    expect(deviceDataGapLines(level, 2 as DeviceIndex)).toEqual([]);
+  });
+
+  it("a selected device both list gets both lines", () => {
+    expect(deviceDataGapLines(unclearCrate(), 1 as DeviceIndex)).toEqual([
+      "是否擋路未確認(當作不擋路)",
+      "作用範圍不明",
+    ]);
+  });
+
   it("不認得的難度修正: under 可能影響敵人位置 by its raw key, after 擋路未確認; no device line", () => {
     const level = unknownCrates();
     level.dataGaps = [{ kind: "unknownModifier", key: "made_up_buff" }, ...level.dataGaps];
