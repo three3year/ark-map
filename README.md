@@ -27,7 +27,7 @@ pnpm fixtures --rogue ro4_n_1_1                 # 集成戰略主題表的子集
 
 ## CI 與部署
 
-`.github/workflows/deploy.yml`:推到 `main`、手動觸發、每週一 03:00 UTC 排程,依序跑資料管線 → 單元測試 → lint → 建置 → 煙霧測試,再部署到 GitHub Pages(repo 設定的 Pages 來源要選「GitHub Actions」)。
+`.github/workflows/deploy.yml`:推到 `main`、手動觸發、每天台灣時間 04:00(20:00 UTC)排程,依序跑資料管線 → 單元測試 → lint → 建置 → 煙霧測試,再部署到 GitHub Pages(repo 設定的 Pages 來源要選「GitHub Actions」)。
 
 CI 每個上游來源各一份快取,key 是該來源分支當下的 commit(`pipeline/cacheKeys.ts` 查詢):同一版上游重跑直接用快取;上游有更新時還原前一份快取,管線依 blob sha 只重抓變了的檔。資料管線步驟帶 `GITHUB_TOKEN` 給 trees API。
 
