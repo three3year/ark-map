@@ -204,7 +204,7 @@ export interface Level {
 }
 
 /** 資料缺口: something in the level file the site does not know yet, handled by a default. */
-export type DataGap = UnknownBlockerGap;
+export type DataGap = UnknownBlockerGap | UnclearEffectGap;
 
 export type DataGapKind = DataGap["kind"];
 
@@ -216,6 +216,20 @@ export interface UnknownBlockerGap {
   kind: "unknownBlocker";
   key: string;
   /** Every device of the level with this key. */
+  devices: DeviceIndex[];
+}
+
+/**
+ * 作用範圍不明: devices whose 作用範圍 may be missing from the map: their key's range id is not in
+ * the range table, or their facing or 階段 has no known name.
+ */
+export interface UnclearEffectGap {
+  kind: "unclearEffect";
+  key: string;
+  /**
+   * The devices affected, in level order: every device of the key for a missing range id, only
+   * those with the unknown facing or 階段 otherwise.
+   */
   devices: DeviceIndex[];
 }
 

@@ -345,10 +345,12 @@ export const strings = {
   /** A 資料缺口's line in the tooltip, by its kind. */
   dataGapItems: {
     unknownBlocker: (device: string) => `是否擋路未確認:${device}(當作不擋路)`,
+    unclearEffect: (device: string) => `作用範圍不明:${device}`,
   },
   /** The line a selected device gets for a 資料缺口 that lists it. */
   deviceDataGaps: {
     unknownBlocker: "是否擋路未確認(當作不擋路)",
+    unclearEffect: "作用範圍不明",
   } satisfies Record<DeviceDataGap["kind"], string>,
   deselect: "取消選取",
   stow: "收起",

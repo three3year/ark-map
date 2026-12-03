@@ -432,6 +432,13 @@ class DataGaps {
     else this.list.push({ kind: "unknownBlocker", key, devices: [index] });
     return !gap;
   }
+
+  /** Devices of `key` whose 作用範圍 may be missing, at these indices of `Level.devices`. */
+  unclearEffect(key: string, indices: DeviceIndex[]): void {
+    const gap = this.list.find((g) => g.kind === "unclearEffect" && g.key === key);
+    if (!gap) this.list.push({ kind: "unclearEffect", key, devices: [...indices] });
+    else gap.devices = [...new Set([...gap.devices, ...indices])].sort((a, b) => a - b);
+  }
 }
 
 function convertDevices(
@@ -446,14 +453,22 @@ function convertDevices(
   const tokens = (raw.predefines?.tokenInsts ?? []).filter(
     (t) => !devices.controllers.has(t.inst.characterKey),
   );
+  const keyDevices = (key: string) =>
+    tokens.flatMap((t, i) => (t.inst.characterKey === key ? [i as DeviceIndex] : []));
+  /** Whether the device being converted met a facing or 階段 with no known name. */
+  let unclear = false;
   const effects: EffectContext = {
     tables: devices.effects,
     map,
     phaseIndex: (phase) => {
       const index = (phases as readonly string[]).indexOf(decode("phase", phase));
+      if (index < 0) unclear = true;
       return index < 0 ? undefined : index;
     },
-    onUnknownRangeId,
+    onUnknownRangeId: (rangeId, key) => {
+      gaps.unclearEffect(key, keyDevices(key));
+      onUnknownRangeId(rangeId, key);
+    },
   };
   return tokens.map((token, index) => {
     const { alias, inst, position, hidden } = token;
@@ -463,6 +478,9 @@ function convertDevices(
     if (!blocker && !nonBlockerKeys.has(key) && gaps.unknownBlocker(key, index as DeviceIndex)) {
       onUnknownDevice(key);
     }
+    unclear = !(directions as readonly string[]).includes(direction);
+    const cells = effectCells(effects, token, direction);
+    if (unclear) gaps.unclearEffect(key, [index as DeviceIndex]);
     const info = devices.info.get(key);
     return {
       alias,
@@ -474,7 +492,7 @@ function convertDevices(
       name: info?.name ?? key,
       description: info?.description ?? null,
       image: null,
-      effectCells: effectCells(effects, token, direction),
+      effectCells: cells,
     };
   });
 }
