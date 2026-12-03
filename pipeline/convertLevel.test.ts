@@ -30,7 +30,13 @@ import {
 } from "./convertLevel.ts";
 import { noEffectTables } from "./effectCells.ts";
 import { buildHiddenGroupSourceCatalog } from "./hiddenGroupSources.ts";
-import type { RawEnemyData, RawEnemyDbRef, RawLevel, RawTokenInst } from "./raw.ts";
+import type {
+  RawEnemyData,
+  RawEnemyDbRef,
+  RawLevel,
+  RawRoguelikeTopicTable,
+  RawTokenInst,
+} from "./raw.ts";
 
 const enemyCatalog = () => buildEnemyCatalog(rawEnemyDatabase(), rawEnemyHandbook());
 const noDeviceTables: DeviceTables = { names: { cn: {}, tw: {} }, effects: noEffectTables };
@@ -609,6 +615,45 @@ describe("隱藏組來源", () => {
     });
     expect(unknown).toEqual(["rogue_4_relic_explore_5 MADE_UP"]);
     expect(level.hiddenGroupSources["cargo"]).toBeUndefined();
+  });
+
+  it("資料缺口: a skipped item is one 隱藏組來源缺漏 of each level with its 隱藏組, not of the theme's others", () => {
+    const { cn, tw } = rawTables();
+    // 祭日之契 opens both shadvr and shadvr2, which 3-1 both has; 5-1 has neither.
+    for (const item of ["rogue_6_relic_final_7", "rogue_6_relic_final_8"]) {
+      cn.roguelike.details["rogue_6"]!.items[item]!.type = "MADE_UP";
+    }
+    const unknown: string[] = [];
+    const catalog = buildHiddenGroupSourceCatalog(cn.roguelike, tw.roguelike, (item) =>
+      unknown.push(item),
+    );
+    const convert = (name: string) =>
+      convertLevel(name, rawFixture(name), enemyCatalog(), { hiddenGroupSources: catalog });
+    expect(convert("level_rogue6_3-1_dlc1").dataGaps).toEqual([
+      { kind: "hiddenGroupSourceMissing", item: "rogue_6_relic_final_7", name: "谒日之祈" },
+      { kind: "hiddenGroupSourceMissing", item: "rogue_6_relic_final_8", name: "祭日之契" },
+    ]);
+    expect(convert("level_rogue6_5-1").dataGaps).toEqual([]);
+    expect(unknown).toEqual(["rogue_6_relic_final_7", "rogue_6_relic_final_8"]);
+  });
+
+  it("資料缺口: a skipped item's name is the TW one, else the CN one, else its id", () => {
+    const { cn, tw } = rawTables();
+    for (const table of [cn.roguelike, tw.roguelike]) {
+      table.details["rogue_4"]!.items["rogue_4_relic_explore_5"]!.type = "MADE_UP";
+    }
+    const gapsWith = (cnTable: RawRoguelikeTopicTable, twTable: RawRoguelikeTopicTable) =>
+      convertLevel("level_rogue4_1-2", rawFixture("level_rogue4_1-2"), enemyCatalog(), {
+        hiddenGroupSources: buildHiddenGroupSourceCatalog(cnTable, twTable, () => {}),
+      }).dataGaps;
+    const gap = (name: string) => [
+      { kind: "hiddenGroupSourceMissing", item: "rogue_4_relic_explore_5", name },
+    ];
+    expect(gapsWith(cn.roguelike, tw.roguelike)).toEqual(gap("牧馱人的搖鈴"));
+    delete tw.roguelike.details["rogue_4"]!.items["rogue_4_relic_explore_5"];
+    expect(gapsWith(cn.roguelike, tw.roguelike)).toEqual(gap("牧驮人的摇铃"));
+    delete cn.roguelike.details["rogue_4"]!.items["rogue_4_relic_explore_5"];
+    expect(gapsWith(cn.roguelike, tw.roguelike)).toEqual(gap("rogue_4_relic_explore_5"));
   });
 });
 
