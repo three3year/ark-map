@@ -204,7 +204,7 @@ export interface Level {
 }
 
 /** 資料缺口: something in the level file the site does not know yet, handled by a default. */
-export type DataGap = UnknownBlockerGap;
+export type DataGap = UnknownBlockerGap | UnknownEnumGap;
 
 export type DataGapKind = DataGap["kind"];
 
@@ -217,6 +217,28 @@ export interface UnknownBlockerGap {
   key: string;
   /** Every device of the level with this key. */
   devices: DeviceIndex[];
+}
+
+/**
+ * The enum fields a 不認得的列舉值 can be in, by the pipeline's decoding names. 朝向 and 階段
+ * are not among them: an unknown one only loses a device's 作用範圍.
+ */
+export type GapEnumField =
+  | "actionType"
+  | "checkpointType"
+  | "passableMask"
+  | "motionMode"
+  | "enemyMotion"
+  | "difficultyMask"
+  | "buildableType"
+  | "heightType"
+  | "enemyLevelType";
+
+/** 不認得的列舉值: a value of an enum field with no known name, kept as written. */
+export interface UnknownEnumGap {
+  kind: "unknownEnum";
+  field: GapEnumField;
+  value: number | string;
 }
 
 /** 隱藏組來源: a 集成戰略 item of the level's theme that opens or closes a 隱藏組. */

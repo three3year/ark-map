@@ -12,6 +12,8 @@ import {
   type DataGapKind,
   type DeviceIndex,
   type Difficulty,
+  type GapEnumField,
+  type UnknownEnumGap,
   type EnemyAttributeField,
   type EnemyAttributeFields,
   type EnemyRef,
@@ -545,7 +547,10 @@ const dataGapGroups = ["movement", "display"] as const;
 export type DataGapGroup = (typeof dataGapGroups)[number];
 
 /** Within a group, gaps are listed kind by kind in this order, each kind in the pipeline's. */
-const dataGapOrder: Record<DataGapKind, number> = { unknownBlocker: 0 };
+const dataGapOrder: Record<DataGapKind, number> = {
+  unknownBlocker: 0,
+  unknownEnum: 1,
+};
 
 const byKind = (gaps: readonly DataGap[]) =>
   [...gaps].sort((a, b) => dataGapOrder[a.kind] - dataGapOrder[b.kind]);
@@ -561,7 +566,25 @@ function dataGapLine(level: Level, gap: DataGap): { group: DataGapGroup; text: s
         group: "movement",
         text: strings.dataGapItems.unknownBlocker(gapDeviceName(level, gap)),
       };
+    case "unknownEnum":
+      return unknownEnumLine(gap);
   }
+}
+
+/** Enum fields neither pathfinding nor the 基準時間軸 reads. */
+const displayOnlyEnumFields: ReadonlySet<GapEnumField> = new Set([
+  "buildableType",
+  "heightType",
+  "enemyLevelType",
+]);
+
+function unknownEnumLine({ field, value }: UnknownEnumGap): { group: DataGapGroup; text: string } {
+  const items = strings.dataGapItems;
+  const text =
+    field === "actionType" || field === "checkpointType" || field === "passableMask"
+      ? items[field](value)
+      : items.unknownEnum(field, value);
+  return { group: displayOnlyEnumFields.has(field) ? "display" : "movement", text };
 }
 
 export interface DataGapTooltipGroup {

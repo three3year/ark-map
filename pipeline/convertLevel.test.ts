@@ -220,6 +220,35 @@ describe("numeric enums (older activity files)", () => {
     expect(level.routes[1]!.checkpoints[0]!.type).toBe("UNKNOWN_JUMP");
     expect(level.waves[0]!.fragments[0]!.actions[0]!.actionType).toBe("UNKNOWN_SUMMON");
   });
+
+  it("資料缺口: an action type it does not know is one 不認得的列舉值, though met twice", () => {
+    const raw = rawFixture("level_main_01-07");
+    for (const fragment of raw.waves[0]!.fragments.slice(0, 2)) {
+      fragment.actions[0]!.actionType = "SUMMON";
+    }
+    const level = convertLevel("main_01-07", raw, enemyCatalog(), { onUnknownEnum: () => {} });
+    expect(level.dataGaps).toEqual([{ kind: "unknownEnum", field: "actionType", value: "SUMMON" }]);
+  });
+
+  it("資料缺口: each unknown value of a field is one 不認得的列舉值, in the order conversion meets them", () => {
+    const raw = rawFixture("level_act14mini_08");
+    (raw.routes![4]!.checkpoints![1]! as { type: number }).type = 7;
+    raw.waves[0]!.fragments[0]!.actions[0]!.actionType = 3;
+    raw.runes![0]!.difficultyMask = 4;
+    for (const tile of raw.mapData.tiles) {
+      if (tile.tileKey === "tile_road") tile.passableMask = 9;
+    }
+    const ref = raw.enemyDbRefs![0]!;
+    ref.overwrittenData = { ...ref.overwrittenData, motion: { m_defined: true, m_value: 7 } };
+    const level = convertLevel("act14mini_08", raw, enemyCatalog(), { onUnknownEnum: () => {} });
+    expect(level.dataGaps).toEqual([
+      { kind: "unknownEnum", field: "passableMask", value: 9 },
+      { kind: "unknownEnum", field: "difficultyMask", value: 4 },
+      { kind: "unknownEnum", field: "checkpointType", value: 7 },
+      { kind: "unknownEnum", field: "actionType", value: 3 },
+      { kind: "unknownEnum", field: "enemyMotion", value: 7 },
+    ]);
+  });
 });
 
 describe("1-7 level model", () => {
@@ -1079,6 +1108,19 @@ describe("作用範圍", () => {
     expect(ballista.direction).toBe("UNKNOWN_9");
     expect(ballista.effectCells).toEqual([]);
     expect(unknown).toEqual([["direction", 9]]);
+  });
+
+  it("資料缺口: an unknown 朝向 or 階段 is no 不認得的列舉值", () => {
+    const raw = rawFixture("level_main_05-10");
+    for (const token of raw.predefines!.tokenInsts!) {
+      token.direction = 9;
+      token.inst.phase = 5;
+    }
+    const level = convertLevel("5-10", raw, enemyCatalog(), {
+      devices: fixtureDeviceCatalog(),
+      onUnknownEnum: () => {},
+    });
+    expect(level.dataGaps.filter((g) => g.kind === "unknownEnum")).toEqual([]);
   });
 
   it.each([

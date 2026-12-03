@@ -4,7 +4,9 @@ import { markedSwitches, spawnPlan } from "../timeline/index.ts";
 import {
   variantModifiers,
   type Action,
+  type DataGap,
   type DeviceIndex,
+  type GapEnumField,
   type Difficulty,
   type Level,
   type Modifier,
@@ -713,6 +715,47 @@ describe("資料缺口", () => {
       intro: "資料缺口:本站還不認得的資料,先用預設處理,相關結果可能不準。",
       groups: [{ title: "可能影響敵人位置", items: ["是否擋路未確認:障礙物(當作不擋路)"] }],
     });
+  });
+
+  it("不認得的列舉值: the action, checkpoint and terrain fields have their own lines; buildable, height and enemy level types only affect display", () => {
+    const enumGap = (field: GapEnumField, value: number | string): DataGap => ({
+      kind: "unknownEnum",
+      field,
+      value,
+    });
+    const level = unknownCrates();
+    level.dataGaps = [
+      enumGap("heightType", 5),
+      enumGap("actionType", "SUMMON"),
+      ...level.dataGaps,
+      enumGap("checkpointType", 7),
+      enumGap("passableMask", 9),
+      enumGap("buildableType", 9),
+      enumGap("enemyMotion", 7),
+      enumGap("enemyLevelType", 2),
+      enumGap("difficultyMask", 4),
+    ];
+    expect(dataGapTooltip(level)?.groups).toEqual([
+      {
+        title: "可能影響敵人位置",
+        items: [
+          "是否擋路未確認:障礙物(當作不擋路)",
+          "不認得的動作類型:SUMMON(略過這個動作)",
+          "不認得的檢查點類型:7",
+          "不認得的地形通行設定:9(當作不能走)",
+          "不認得的資料:enemyMotion = 7",
+          "不認得的資料:difficultyMask = 4",
+        ],
+      },
+      {
+        title: "只影響顯示",
+        items: [
+          "不認得的資料:heightType = 5",
+          "不認得的資料:buildableType = 9",
+          "不認得的資料:enemyLevelType = 2",
+        ],
+      },
+    ]);
   });
 
   it("a level with none has no tooltip", () => {

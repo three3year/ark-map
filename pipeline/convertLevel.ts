@@ -12,8 +12,10 @@ import {
   type DeviceIndex,
   type DeviceInfo,
   type Direction,
+  type GapEnumField,
   type LevelFile,
   type NameTable,
+  type UnknownBlockerGap,
   type UnknownEnum,
 } from "../src/level/index.ts";
 import type {
@@ -427,10 +429,20 @@ class DataGaps {
    * the first of its key.
    */
   unknownBlocker(key: string, index: DeviceIndex): boolean {
-    const gap = this.list.find((g) => g.kind === "unknownBlocker" && g.key === key);
+    const gap = this.list.find(
+      (g): g is UnknownBlockerGap => g.kind === "unknownBlocker" && g.key === key,
+    );
     if (gap) gap.devices.push(index);
     else this.list.push({ kind: "unknownBlocker", key, devices: [index] });
     return !gap;
+  }
+
+  /** A value of `field` with no known name. */
+  unknownEnum(field: GapEnumField, value: number | string): void {
+    const known = this.list.some(
+      (g) => g.kind === "unknownEnum" && g.field === field && g.value === value,
+    );
+    if (!known) this.list.push({ kind: "unknownEnum", field, value });
   }
 }
 
@@ -508,7 +520,13 @@ export function convertLevel(
     onUnknownRangeId = warnUnknownRangeId,
   }: ConvertOptions = {},
 ): Level {
-  const decode = enumDecoder(onUnknownEnum);
+  const gaps = new DataGaps();
+  // 朝向 and 階段 only place a device's 作用範圍: an unknown one is not a 不認得的列舉值.
+  const onUnknownValue: UnknownEnumHandler = (field, value) => {
+    if (field !== "direction" && field !== "phase") gaps.unknownEnum(field, value);
+    onUnknownEnum(field, value);
+  };
+  const decode = enumDecoder(onUnknownValue);
   const route = (r: RawRoute | null) => convertRoute(r, decode);
   const fragment = (f: { preDelay: number; actions: RawAction[] }): Fragment => ({
     preDelay: f.preDelay,
@@ -529,11 +547,10 @@ export function convertLevel(
     .filter((a) => isSpawn(a) && !listed.has(a.key) && catalog.levels.has(a.key))
     .map((a): RawEnemyDbRef => ({ useDb: true, id: a.key, level: 0, overwrittenData: null }));
   const map = convertMap(raw.mapData, decode);
-  const gaps = new DataGaps();
   return {
     levelId,
     options: { characterLimit, maxLifePoint, initialCost, maxCost, moveMultiplier },
-    modifiers: (raw.runes ?? []).map((r) => convertModifier(r, onUnknownEnum)),
+    modifiers: (raw.runes ?? []).map((r) => convertModifier(r, onUnknownValue)),
     map,
     routes: (raw.routes ?? []).map(route),
     extraRoutes: (raw.extraRoutes ?? []).map(route),
