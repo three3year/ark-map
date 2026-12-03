@@ -550,6 +550,7 @@ export type DataGapGroup = (typeof dataGapGroups)[number];
 const dataGapOrder: Record<DataGapKind, number> = {
   unknownBlocker: 0,
   unknownEnum: 1,
+  unknownModifier: 3,
 };
 
 const byKind = (gaps: readonly DataGap[]) =>
@@ -568,6 +569,8 @@ function dataGapLine(level: Level, gap: DataGap): { group: DataGapGroup; text: s
       };
     case "unknownEnum":
       return unknownEnumLine(gap);
+    case "unknownModifier":
+      return { group: "movement", text: strings.dataGapItems.unknownModifier(gap.key) };
   }
 }
 

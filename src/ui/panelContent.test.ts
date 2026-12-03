@@ -778,4 +778,16 @@ describe("資料缺口", () => {
       [],
     );
   });
+
+  it("不認得的難度修正: under 可能影響敵人位置 by its raw key, after 擋路未確認; no device line", () => {
+    const level = unknownCrates();
+    level.dataGaps = [{ kind: "unknownModifier", key: "made_up_buff" }, ...level.dataGaps];
+    expect(dataGapTooltip(level)?.groups).toEqual([
+      {
+        title: "可能影響敵人位置",
+        items: ["是否擋路未確認:障礙物(當作不擋路)", "不認得的難度修正:made_up_buff"],
+      },
+    ]);
+    expect(deviceDataGapLines(level, 0 as DeviceIndex)).toEqual(["是否擋路未確認(當作不擋路)"]);
+  });
 });

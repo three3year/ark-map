@@ -350,6 +350,7 @@ export const strings = {
     passableMask: (value: number | string) => `不認得的地形通行設定:${value}(當作不能走)`,
     /** A 不認得的列舉值 of a field with no line of its own. */
     unknownEnum: (field: string, value: number | string) => `不認得的資料:${field} = ${value}`,
+    unknownModifier: (key: string) => `不認得的難度修正:${key}`,
   },
   /** The line a selected device gets for a 資料缺口 that lists it. */
   deviceDataGaps: {
