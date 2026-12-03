@@ -3,6 +3,7 @@ import {
   deviceActionKind,
   enemyAttributeFields,
   hiddenGroupSwitch,
+  indexedDevices,
   isKnownModifierKey,
   isSpawn,
   type Action,
@@ -10,13 +11,13 @@ import {
   type Branch,
   type DataGap,
   type DataGapKind,
+  type DeviceDataGap,
   type DeviceIndex,
   type Difficulty,
-  type GapEnumField,
-  type UnknownEnumGap,
   type EnemyAttributeField,
   type EnemyAttributeFields,
   type EnemyRef,
+  type GapEnumField,
   type Level,
   type LevelOptions,
   type Modifier,
@@ -545,40 +546,16 @@ const dataGapGroups = ["movement", "display"] as const;
 
 export type DataGapGroup = (typeof dataGapGroups)[number];
 
-const dataGapOrder: Record<DataGapKind, number> = {
-  unknownBlocker: 0,
-  unknownEnum: 1,
-  unclearEffect: 2,
-  unknownModifier: 3,
-  hiddenGroupSourceMissing: 4,
+/** Each kind's group, in the order a group lists them. */
+const dataGapKinds: Record<DataGapKind, DataGapGroup> = {
+  unknownBlocker: "movement",
+  unknownEnum: "movement",
+  unclearEffect: "display",
+  unknownModifier: "movement",
+  hiddenGroupSourceMissing: "display",
 };
 
-const byKind = (gaps: readonly DataGap[]) =>
-  [...gaps].sort((a, b) => dataGapOrder[a.kind] - dataGapOrder[b.kind]);
-
-const gapDeviceName = (level: Level, { key, devices }: { key: string; devices: number[] }) =>
-  level.devices[devices[0] ?? -1]?.name ?? key;
-
-function dataGapLine(level: Level, gap: DataGap): { group: DataGapGroup; text: string } {
-  switch (gap.kind) {
-    case "unknownBlocker":
-      return {
-        group: "movement",
-        text: strings.dataGapItems.unknownBlocker(gapDeviceName(level, gap)),
-      };
-    case "unknownEnum":
-      return unknownEnumLine(gap);
-    case "unclearEffect":
-      return {
-        group: "display",
-        text: strings.dataGapItems.unclearEffect(gapDeviceName(level, gap)),
-      };
-    case "unknownModifier":
-      return { group: "movement", text: strings.dataGapItems.unknownModifier(gap.key) };
-    case "hiddenGroupSourceMissing":
-      return { group: "display", text: strings.dataGapItems.hiddenGroupSourceMissing(gap.name) };
-  }
-}
+const kindOrder = Object.keys(dataGapKinds) as DataGapKind[];
 
 const displayOnlyEnumFields: ReadonlySet<GapEnumField> = new Set([
   "buildableType",
@@ -586,13 +563,35 @@ const displayOnlyEnumFields: ReadonlySet<GapEnumField> = new Set([
   "enemyLevelType",
 ]);
 
-function unknownEnumLine({ field, value }: UnknownEnumGap): { group: DataGapGroup; text: string } {
+const dataGapGroup = (gap: DataGap): DataGapGroup =>
+  gap.kind === "unknownEnum" && displayOnlyEnumFields.has(gap.field)
+    ? "display"
+    : dataGapKinds[gap.kind];
+
+const byKind = (gaps: readonly DataGap[]) =>
+  [...gaps].sort((a, b) => kindOrder.indexOf(a.kind) - kindOrder.indexOf(b.kind));
+
+const gapDeviceName = (level: Level, { key, devices }: DeviceDataGap): string =>
+  indexedDevices(level).find(({ index }) => devices.includes(index))?.device.name ?? key;
+
+function dataGapText(level: Level, gap: DataGap): string {
   const items = strings.dataGapItems;
-  const text =
-    field === "actionType" || field === "checkpointType" || field === "passableMask"
-      ? items[field](value)
-      : items.unknownEnum(field, value);
-  return { group: displayOnlyEnumFields.has(field) ? "display" : "movement", text };
+  switch (gap.kind) {
+    case "unknownBlocker":
+      return items.unknownBlocker(gapDeviceName(level, gap));
+    case "unknownEnum": {
+      const { field, value } = gap;
+      return field === "actionType" || field === "checkpointType" || field === "passableMask"
+        ? items[field](value)
+        : items.unknownEnum(field, value);
+    }
+    case "unclearEffect":
+      return items.unclearEffect(gapDeviceName(level, gap));
+    case "unknownModifier":
+      return items.unknownModifier(gap.key);
+    case "hiddenGroupSourceMissing":
+      return items.hiddenGroupSourceMissing(gap.name);
+  }
 }
 
 export interface DataGapTooltipGroup {
@@ -607,9 +606,11 @@ export interface DataGapTooltip {
 
 export function dataGapTooltip(level: Level): DataGapTooltip | null {
   if (level.dataGaps.length === 0) return null;
-  const lines = byKind(level.dataGaps).map((gap) => dataGapLine(level, gap));
+  const gaps = byKind(level.dataGaps);
   const groups = dataGapGroups.flatMap((group) => {
-    const items = lines.filter((line) => line.group === group).map((line) => line.text);
+    const items = gaps
+      .filter((gap) => dataGapGroup(gap) === group)
+      .map((gap) => dataGapText(level, gap));
     return items.length > 0 ? [{ title: strings.dataGapGroups[group], items }] : [];
   });
   return { intro: strings.dataGapIntro, groups };

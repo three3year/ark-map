@@ -1,7 +1,7 @@
 // The level model: the site's level JSON, written by the data pipeline and read by the
 // browser. Vocabulary follows GLOSSARY.md.
 import type { EnemyAttributeFields } from "./enemyAttributes.ts";
-import type { ActionType, CheckpointType, Direction } from "./enums.ts";
+import type { ActionType, CheckpointType, Direction, GapEnumField } from "./enums.ts";
 
 /** 格: row 0 is the bottom row, col 0 the left column. */
 export interface Cell {
@@ -223,17 +223,6 @@ export interface UnknownBlockerGap {
   devices: DeviceIndex[];
 }
 
-export type GapEnumField =
-  | "actionType"
-  | "checkpointType"
-  | "passableMask"
-  | "motionMode"
-  | "enemyMotion"
-  | "difficultyMask"
-  | "buildableType"
-  | "heightType"
-  | "enemyLevelType";
-
 /** 不認得的列舉值: a value of an enum field with no known name, kept as written. */
 export interface UnknownEnumGap {
   kind: "unknownEnum";
@@ -242,15 +231,15 @@ export interface UnknownEnumGap {
 }
 
 /**
- * 作用範圍不明: devices whose 作用範圍 may be missing from the map: their key's range id is not in
- * the range table, or their facing or 階段 has no known name.
+ * 作用範圍不明: devices whose 作用範圍 may be missing from the map or wrong: their key's range id
+ * is not in the range table, or a 朝向 or 階段 with no known name hides or changes their range.
  */
 export interface UnclearEffectGap {
   kind: "unclearEffect";
   key: string;
   /**
    * The devices affected, in level order: every device of the key for a missing range id, only
-   * those with the unknown facing or 階段 otherwise.
+   * those whose range the unknown 朝向 or 階段 hides or changes otherwise.
    */
   devices: DeviceIndex[];
 }

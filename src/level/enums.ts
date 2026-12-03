@@ -33,6 +33,32 @@ export const directions = ["UP", "RIGHT", "DOWN", "LEFT"] as const;
 /** A value with no known name: a number of the older numeric files, or a new name. */
 export type UnknownEnum = `UNKNOWN_${string}`;
 
+/** The raw enum fields the pipeline decodes, by its names for them. */
+export type NumericEnumField =
+  | "heightType"
+  | "passableMask"
+  | "buildableType"
+  | "motionMode"
+  | "checkpointType"
+  | "actionType"
+  | "enemyLevelType"
+  | "enemyMotion"
+  | "direction"
+  | "phase"
+  | "difficultyMask";
+
+/**
+ * 朝向 and 階段 only shape a device's 作用範圍: an unknown one is that device's 作用範圍不明, not a
+ * 不認得的列舉值.
+ */
+const effectEnumFields = ["direction", "phase"] as const satisfies readonly NumericEnumField[];
+
+/** The fields whose unknown values are 不認得的列舉值. */
+export type GapEnumField = Exclude<NumericEnumField, (typeof effectEnumFields)[number]>;
+
+export const isGapEnumField = (field: NumericEnumField): field is GapEnumField =>
+  !(effectEnumFields as readonly NumericEnumField[]).includes(field);
+
 export type ActionType = (typeof actionTypes)[number] | UnknownEnum;
 export type CheckpointType = (typeof checkpointTypes)[number] | UnknownEnum;
 export type Direction = (typeof directions)[number] | UnknownEnum;

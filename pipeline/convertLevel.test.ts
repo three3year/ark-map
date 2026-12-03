@@ -1048,7 +1048,7 @@ describe("作用範圍", () => {
       ["trap_007_ballis#1", "LEFT", [at(3, 9), at(3, 10)]],
       ["trap_007_ballis#2", "DOWN", [at(5, 6), at(6, 6)]],
       ["trap_007_ballis#8", "RIGHT", [at(4, 2), at(4, 3)]],
-    ])("%s facing %s", (alias, _facing, cells) => {
+    ])("%s 朝向 %s", (alias, _direction, cells) => {
       expect(effectOf("level_main_05-10", alias)).toEqual(cells);
     });
   });
@@ -1161,7 +1161,7 @@ describe("作用範圍", () => {
     ]);
   });
 
-  it("資料缺口: an unknown facing is a 作用範圍不明 of that device alone, not an unknown enum", () => {
+  it("資料缺口: an unknown 朝向 is a 作用範圍不明 of that device alone, not an unknown enum", () => {
     const raw = rawFixture("level_main_05-10");
     const token = raw.predefines!.tokenInsts!.find((t) => t.alias === "trap_007_ballis#8")!;
     token.direction = 9;
@@ -1190,6 +1190,58 @@ describe("作用範圍", () => {
     ]);
   });
 
+  it.each([
+    ["a 障礙物 the character table gives no range", "level_act13mini_06", "trap_001_crate"],
+    ["a 碎石 whose range is only its own cell", "level_act10mini_01", "trap_027_stone"],
+  ])("資料缺口: an unknown 朝向 or 階段 on %s is none", (_device, levelName, key) => {
+    for (const change of ["direction", "phase"] as const) {
+      const raw = rawFixture(levelName);
+      const token = raw.predefines!.tokenInsts!.find((t) => t.inst.characterKey === key)!;
+      if (change === "direction") token.direction = 9;
+      else token.inst.phase = 5;
+      const level = convertLevel(levelName, raw, enemyCatalog(), {
+        devices: fixtureDeviceCatalog(),
+        onUnknownEnum: () => {},
+      });
+      expect(level.dataGaps.filter((g) => g.kind === "unclearEffect")).toEqual([]);
+    }
+  });
+
+  function cannonsWithTalentPhase(phase: string, candidates: (index: number) => boolean) {
+    const { cn, tw } = rawCharacterTables();
+    for (const talent of cn["trap_196_cnnon"]!.talents!) {
+      talent.candidates!.forEach((c, i) => {
+        if (candidates(i)) c.unlockCondition.phase = phase;
+      });
+    }
+    const unknown: [string, number | string][] = [];
+    const level = convertLevel("EP-8", rawFixture("level_act39side_08"), enemyCatalog(), {
+      devices: buildDeviceCatalog(new Set(), {
+        names: { cn, tw },
+        effects: fixtureEffectTables(cn),
+      }),
+      onUnknownEnum: (field, value) => unknown.push([field, value]),
+    });
+    return { level, unknown };
+  }
+
+  it("資料缺口: an unknown 階段 of a talent the device could not unlock anyway is none", () => {
+    const { level, unknown } = cannonsWithTalentPhase("PHASE_9", (i) => i === 5);
+    expect(unknown.length).toBeGreaterThan(0);
+    expect(unknown).toEqual(unknown.map(() => ["phase", "PHASE_9"]));
+    expect(level.dataGaps).toEqual([]);
+  });
+
+  it("資料缺口: an unknown 階段 of a talent that gives the range is a 作用範圍不明 of those devices", () => {
+    const { level } = cannonsWithTalentPhase("PHASE_9", () => true);
+    const cannons = level.devices.flatMap((d, i) => (d.key === "trap_196_cnnon" ? [i] : []));
+    expect(cannons.length).toBeGreaterThan(0);
+    expect(cannons.map((i) => level.devices[i]!.effectCells)).toEqual(cannons.map(() => []));
+    expect(level.dataGaps).toEqual([
+      { kind: "unclearEffect", key: "trap_196_cnnon", devices: cannons },
+    ]);
+  });
+
   it.each([5, "PHASE_5"])(
     "a device at an unknown 階段 (%s) gets none, and the 階段 is warned about",
     (phase) => {
@@ -1206,7 +1258,7 @@ describe("作用範圍", () => {
     },
   );
 
-  it("a device facing an unknown direction gets none, and the facing is warned about", () => {
+  it("a device with an unknown 朝向 gets none, and the 朝向 is warned about", () => {
     const raw = rawFixture("level_main_05-10");
     const token = raw.predefines!.tokenInsts!.find((t) => t.alias === "trap_007_ballis#8")!;
     token.direction = 9;
