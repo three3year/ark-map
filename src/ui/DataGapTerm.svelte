@@ -39,6 +39,7 @@
 
 <svelte:window onscroll={() => open && place()} onkeydown={escape} />
 
+<!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_static_element_interactions -->
 <span
   class="term"
   tabindex="0"
