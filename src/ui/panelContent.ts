@@ -548,6 +548,7 @@ export type DataGapGroup = (typeof dataGapGroups)[number];
 const dataGapOrder: Record<DataGapKind, number> = {
   unknownBlocker: 0,
   unclearEffect: 2,
+  unknownModifier: 3,
 };
 
 const byKind = (gaps: readonly DataGap[]) =>
@@ -569,6 +570,8 @@ function dataGapLine(level: Level, gap: DataGap): { group: DataGapGroup; text: s
         group: "display",
         text: strings.dataGapItems.unclearEffect(gapDeviceName(level, gap)),
       };
+    case "unknownModifier":
+      return { group: "movement", text: strings.dataGapItems.unknownModifier(gap.key) };
   }
 }
 

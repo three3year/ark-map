@@ -346,6 +346,7 @@ export const strings = {
   dataGapItems: {
     unknownBlocker: (device: string) => `是否擋路未確認:${device}(當作不擋路)`,
     unclearEffect: (device: string) => `作用範圍不明:${device}`,
+    unknownModifier: (key: string) => `不認得的難度修正:${key}`,
   },
   /** The line a selected device gets for a 資料缺口 that lists it. */
   deviceDataGaps: {

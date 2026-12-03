@@ -654,6 +654,17 @@ describe("難度修正", () => {
       ["f", ["SIX_STAR"]],
     ]);
   });
+
+  it("資料缺口: a key not on the known list is one 不認得的難度修正, however often and wherever it applies", () => {
+    const raw = rawFixture("level_main_04-04");
+    raw.runes!.push(
+      { difficultyMask: "SIX_STAR", key: "made_up_buff", blackboard: [] },
+      { difficultyMask: "NORMAL", key: "made_up_buff", blackboard: [] },
+    );
+    const level = convertFixture(raw);
+    expect(level.dataGaps).toEqual([{ kind: "unknownModifier", key: "made_up_buff" }]);
+    expect(level.modifiers.map((m) => m.key)).toContain("made_up_buff");
+  });
 });
 
 describe("條件出兵", () => {
