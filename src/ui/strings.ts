@@ -351,6 +351,7 @@ export const strings = {
     /** A 不認得的列舉值 of a field with no line of its own. */
     unknownEnum: (field: string, value: number | string) => `不認得的資料:${field} = ${value}`,
     unknownModifier: (key: string) => `不認得的難度修正:${key}`,
+    hiddenGroupSourceMissing: (item: string) => `隱藏組來源缺漏:${item}`,
   },
   /** The line a selected device gets for a 資料缺口 that lists it. */
   deviceDataGaps: {

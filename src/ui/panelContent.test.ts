@@ -758,6 +758,19 @@ describe("資料缺口", () => {
     ]);
   });
 
+  it("隱藏組來源缺漏 goes under 只影響顯示, after 可能影響敵人位置, by its item's name", () => {
+    const level = unknownCrates();
+    level.dataGaps = [
+      { kind: "hiddenGroupSourceMissing", item: "rogue_6_relic_final_7", name: "谒日之祈" },
+      ...level.dataGaps,
+    ];
+    expect(dataGapTooltip(level)?.groups).toEqual([
+      { title: "可能影響敵人位置", items: ["是否擋路未確認:障礙物(當作不擋路)"] },
+      { title: "只影響顯示", items: ["隱藏組來源缺漏:谒日之祈"] },
+    ]);
+    expect(deviceDataGapLines(level, 1 as DeviceIndex)).toEqual(["是否擋路未確認(當作不擋路)"]);
+  });
+
   it("a level with none has no tooltip", () => {
     expect(dataGapTooltip(loadFixtureLevel("level_act16d5_ex06"))).toBeNull();
   });

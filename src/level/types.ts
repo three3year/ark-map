@@ -204,7 +204,8 @@ export interface Level {
 }
 
 /** 資料缺口: something in the level file the site does not know yet, handled by a default. */
-export type DataGap = UnknownBlockerGap | UnknownEnumGap | UnknownModifierGap;
+export type DataGap =
+  UnknownBlockerGap | UnknownEnumGap | UnknownModifierGap | HiddenGroupSourceMissingGap;
 
 export type DataGapKind = DataGap["kind"];
 
@@ -246,6 +247,17 @@ export interface UnknownModifierGap {
   kind: "unknownModifier";
   /** The raw key, as the level file has it. */
   key: string;
+}
+
+/**
+ * 隱藏組來源缺漏: a 集成戰略 item that opens or closes one of the level's 隱藏組, left out of
+ * `Level.hiddenGroupSources` because the site does not know its kind.
+ */
+export interface HiddenGroupSourceMissingGap {
+  kind: "hiddenGroupSourceMissing";
+  item: string;
+  /** TW name, else CN, else the item id. */
+  name: string;
 }
 
 /** 隱藏組來源: a 集成戰略 item of the level's theme that opens or closes a 隱藏組. */
