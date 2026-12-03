@@ -10,11 +10,9 @@ export interface HiddenGroupSourceCatalog {
   themeOfLevel: Map<string, string>;
   /** Theme id -> 隱藏組 tag -> its sources, in theme-table order. */
   byTheme: Map<string, Map<string, HiddenGroupSource[]>>;
-  /** Theme id -> 隱藏組 tag -> the items switching it that were left out, in theme-table order. */
   skippedByTheme: Map<string, Map<string, SkippedHiddenGroupSource[]>>;
 }
 
-/** An item that switches a 隱藏組 but was left out for its kind: TW name, else CN, else its id. */
 export type SkippedHiddenGroupSource = Pick<HiddenGroupSource, "item" | "name">;
 
 export const noHiddenGroupSources: HiddenGroupSourceCatalog = {
@@ -115,10 +113,6 @@ export function levelHiddenGroupSources(
   );
 }
 
-/**
- * The items left out of `levelHiddenGroupSources` for their kind that switch one of `tags`, in the
- * order of `tags` then the theme table; each item once.
- */
 export function levelSkippedHiddenGroupSources(
   catalog: HiddenGroupSourceCatalog,
   levelId: string,

@@ -648,7 +648,6 @@ describe("隱藏組來源", () => {
 
   it("資料缺口: a skipped item is one 隱藏組來源缺漏 of each level with its 隱藏組, not of the theme's others", () => {
     const { cn, tw } = rawTables();
-    // 祭日之契 opens both shadvr and shadvr2, which 3-1 both has; 5-1 has neither.
     for (const item of ["rogue_6_relic_final_7", "rogue_6_relic_final_8"]) {
       cn.roguelike.details["rogue_6"]!.items[item]!.type = "MADE_UP";
     }

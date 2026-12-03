@@ -541,12 +541,10 @@ export const levelNumbers = (options: LevelOptions): string =>
     [strings.maxCost, options.maxCost],
   ]);
 
-/** Which way a 資料缺口 may make the page wrong; the tooltip lists the groups in this order. */
 const dataGapGroups = ["movement", "display"] as const;
 
 export type DataGapGroup = (typeof dataGapGroups)[number];
 
-/** Within a group, gaps are listed kind by kind in this order, each kind in the pipeline's. */
 const dataGapOrder: Record<DataGapKind, number> = {
   unknownBlocker: 0,
   unknownEnum: 1,
@@ -558,7 +556,6 @@ const dataGapOrder: Record<DataGapKind, number> = {
 const byKind = (gaps: readonly DataGap[]) =>
   [...gaps].sort((a, b) => dataGapOrder[a.kind] - dataGapOrder[b.kind]);
 
-/** A gap's device by the name selecting it shows; by its key when the level has none of it. */
 const gapDeviceName = (level: Level, { key, devices }: { key: string; devices: number[] }) =>
   level.devices[devices[0] ?? -1]?.name ?? key;
 
@@ -583,7 +580,6 @@ function dataGapLine(level: Level, gap: DataGap): { group: DataGapGroup; text: s
   }
 }
 
-/** Enum fields neither pathfinding nor the 基準時間軸 reads. */
 const displayOnlyEnumFields: ReadonlySet<GapEnumField> = new Set([
   "buildableType",
   "heightType",
@@ -601,17 +597,14 @@ function unknownEnumLine({ field, value }: UnknownEnumGap): { group: DataGapGrou
 
 export interface DataGapTooltipGroup {
   title: string;
-  /** One line each. */
   items: string[];
 }
 
-/** The 資料缺口 tooltip: its opening line, then its groups that have items. */
 export interface DataGapTooltip {
   intro: string;
   groups: DataGapTooltipGroup[];
 }
 
-/** The level file's 資料缺口 tooltip; null when it has none. */
 export function dataGapTooltip(level: Level): DataGapTooltip | null {
   if (level.dataGaps.length === 0) return null;
   const lines = byKind(level.dataGaps).map((gap) => dataGapLine(level, gap));
@@ -622,7 +615,6 @@ export function dataGapTooltip(level: Level): DataGapTooltip | null {
   return { intro: strings.dataGapIntro, groups };
 }
 
-/** The lines a selected device gets under its description: one per 資料缺口 that lists it. */
 export const deviceDataGapLines = (level: Level, index: DeviceIndex): string[] =>
   byKind(level.dataGaps).flatMap((gap) =>
     "devices" in gap && gap.devices.includes(index) ? [strings.deviceDataGaps[gap.kind]] : [],

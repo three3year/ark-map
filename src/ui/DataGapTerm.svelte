@@ -1,9 +1,3 @@
-<!--
-  「資料缺口」 and its tooltip, after simple-text's hover term: shown on hover, focus or a tap;
-  leaving with the mouse closes it unless the term has focus, which waits for blur or Esc. One
-  `position: fixed` tooltip below the term (above when it does not fit), kept 16px inside the
-  window's sides and placed again on scroll.
--->
 <script lang="ts">
   import { tick } from "svelte";
   import type { DataGapTooltip } from "./panelContent.ts";
@@ -45,8 +39,6 @@
 
 <svelte:window onscroll={() => open && place()} onkeydown={escape} />
 
-<!-- Focusable so a tap or Tab shows the tooltip, as the terrain legend's described items. -->
-<!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_static_element_interactions -->
 <span
   class="term"
   tabindex="0"

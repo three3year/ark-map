@@ -213,7 +213,6 @@ export type DataGap =
 
 export type DataGapKind = DataGap["kind"];
 
-/** A 資料缺口 about some of the level's devices: selecting one of them shows it. */
 export type DeviceDataGap = Extract<DataGap, { devices: DeviceIndex[] }>;
 
 /** 擋路未確認: a device key in neither blocker list, taken as not blocking. */
@@ -224,10 +223,6 @@ export interface UnknownBlockerGap {
   devices: DeviceIndex[];
 }
 
-/**
- * The enum fields a 不認得的列舉值 can be in, by the pipeline's decoding names. 朝向 and 階段
- * are not among them: an unknown one only loses a device's 作用範圍.
- */
 export type GapEnumField =
   | "actionType"
   | "checkpointType"
@@ -263,7 +258,6 @@ export interface UnclearEffectGap {
 /** 不認得的難度修正: a 難度修正 key not on the known list, not applied. */
 export interface UnknownModifierGap {
   kind: "unknownModifier";
-  /** The raw key, as the level file has it. */
   key: string;
 }
 

@@ -702,7 +702,6 @@ describe("攻擊範圍", () => {
 });
 
 describe("資料缺口", () => {
-  /** WR-EX-6 with its three 障礙物 (trap_001_crate) as if in neither blocker list. */
   const unknownCrates = (): Level => ({
     ...loadFixtureLevel("level_act16d5_ex06"),
     dataGaps: [
@@ -792,7 +791,6 @@ describe("資料缺口", () => {
     );
   });
 
-  /** WR-EX-6 whose second 障礙物 has an unknown facing, given first, then the crates' 擋路未確認. */
   const unclearCrate = (): Level => {
     const level = unknownCrates();
     level.dataGaps = [

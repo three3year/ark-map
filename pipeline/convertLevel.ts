@@ -425,14 +425,9 @@ export type UnknownDeviceHandler = (key: string) => void;
 const warnUnknownDevice: UnknownDeviceHandler = (key) =>
   console.warn(`裝置 ${key} 不在擋路或不擋路清單(pipeline/deviceKinds.ts),當作不擋路`);
 
-/** A level's 資料缺口 as conversion meets them: one per kind and value, in the order met. */
 class DataGaps {
   readonly list: DataGap[] = [];
 
-  /**
-   * A device of `key`, in neither blocker list, at `index` of `Level.devices`. True when it is
-   * the first of its key.
-   */
   unknownBlocker(key: string, index: DeviceIndex): boolean {
     const gap = this.list.find(
       (g): g is UnknownBlockerGap => g.kind === "unknownBlocker" && g.key === key,
@@ -442,7 +437,6 @@ class DataGaps {
     return !gap;
   }
 
-  /** A value of `field` with no known name. */
   unknownEnum(field: GapEnumField, value: number | string): void {
     const known = this.list.some(
       (g) => g.kind === "unknownEnum" && g.field === field && g.value === value,
@@ -450,7 +444,6 @@ class DataGaps {
     if (!known) this.list.push({ kind: "unknownEnum", field, value });
   }
 
-  /** Devices of `key` whose 作用範圍 may be missing, at these indices of `Level.devices`. */
   unclearEffect(key: string, indices: DeviceIndex[]): void {
     const gap = this.list.find(
       (g): g is UnclearEffectGap => g.kind === "unclearEffect" && g.key === key,
@@ -459,14 +452,12 @@ class DataGaps {
     else gap.devices = [...new Set([...gap.devices, ...indices])].sort((a, b) => a - b);
   }
 
-  /** A 難度修正 key not on the known list, so not applied. */
   unknownModifier(key: string): void {
     if (!this.list.some((g) => g.kind === "unknownModifier" && g.key === key)) {
       this.list.push({ kind: "unknownModifier", key });
     }
   }
 
-  /** Items switching the level's 隱藏組, left out of its 隱藏組來源 for their kind; each once. */
   hiddenGroupSourcesMissing(items: readonly SkippedHiddenGroupSource[]): void {
     for (const { item, name } of items) {
       this.list.push({ kind: "hiddenGroupSourceMissing", item, name });
@@ -488,7 +479,6 @@ function convertDevices(
   );
   const keyDevices = (key: string) =>
     tokens.flatMap((t, i) => (t.inst.characterKey === key ? [i as DeviceIndex] : []));
-  /** Whether the device being converted met a facing or 階段 with no known name. */
   let unclear = false;
   const effects: EffectContext = {
     tables: devices.effects,
@@ -560,7 +550,6 @@ export function convertLevel(
   }: ConvertOptions = {},
 ): Level {
   const gaps = new DataGaps();
-  // 朝向 and 階段 only place a device's 作用範圍: an unknown one is not a 不認得的列舉值.
   const onUnknownValue: UnknownEnumHandler = (field, value) => {
     if (field !== "direction" && field !== "phase") gaps.unknownEnum(field, value);
     onUnknownEnum(field, value);

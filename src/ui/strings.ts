@@ -342,19 +342,16 @@ export const strings = {
     movement: "可能影響敵人位置",
     display: "只影響顯示",
   } satisfies Record<DataGapGroup, string>,
-  /** A 資料缺口's line in the tooltip, by its kind. */
   dataGapItems: {
     unknownBlocker: (device: string) => `是否擋路未確認:${device}(當作不擋路)`,
     actionType: (value: number | string) => `不認得的動作類型:${value}(略過這個動作)`,
     checkpointType: (value: number | string) => `不認得的檢查點類型:${value}`,
     passableMask: (value: number | string) => `不認得的地形通行設定:${value}(當作不能走)`,
-    /** A 不認得的列舉值 of a field with no line of its own. */
     unknownEnum: (field: string, value: number | string) => `不認得的資料:${field} = ${value}`,
     unclearEffect: (device: string) => `作用範圍不明:${device}`,
     unknownModifier: (key: string) => `不認得的難度修正:${key}`,
     hiddenGroupSourceMissing: (item: string) => `隱藏組來源缺漏:${item}`,
   },
-  /** The line a selected device gets for a 資料缺口 that lists it. */
   deviceDataGaps: {
     unknownBlocker: "是否擋路未確認(當作不擋路)",
     unclearEffect: "作用範圍不明",
