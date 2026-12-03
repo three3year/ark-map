@@ -204,7 +204,7 @@ export interface Level {
 }
 
 /** 資料缺口: something in the level file the site does not know yet, handled by a default. */
-export type DataGap = UnknownBlockerGap;
+export type DataGap = UnknownBlockerGap | UnknownModifierGap;
 
 export type DataGapKind = DataGap["kind"];
 
@@ -217,6 +217,13 @@ export interface UnknownBlockerGap {
   key: string;
   /** Every device of the level with this key. */
   devices: DeviceIndex[];
+}
+
+/** 不認得的難度修正: a 難度修正 key not on the known list, not applied. */
+export interface UnknownModifierGap {
+  kind: "unknownModifier";
+  /** The raw key, as the level file has it. */
+  key: string;
 }
 
 /** 隱藏組來源: a 集成戰略 item of the level's theme that opens or closes a 隱藏組. */

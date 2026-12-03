@@ -545,7 +545,10 @@ const dataGapGroups = ["movement", "display"] as const;
 export type DataGapGroup = (typeof dataGapGroups)[number];
 
 /** Within a group, gaps are listed kind by kind in this order, each kind in the pipeline's. */
-const dataGapOrder: Record<DataGapKind, number> = { unknownBlocker: 0 };
+const dataGapOrder: Record<DataGapKind, number> = {
+  unknownBlocker: 0,
+  unknownModifier: 3,
+};
 
 const byKind = (gaps: readonly DataGap[]) =>
   [...gaps].sort((a, b) => dataGapOrder[a.kind] - dataGapOrder[b.kind]);
@@ -561,6 +564,8 @@ function dataGapLine(level: Level, gap: DataGap): { group: DataGapGroup; text: s
         group: "movement",
         text: strings.dataGapItems.unknownBlocker(gapDeviceName(level, gap)),
       };
+    case "unknownModifier":
+      return { group: "movement", text: strings.dataGapItems.unknownModifier(gap.key) };
   }
 }
 
