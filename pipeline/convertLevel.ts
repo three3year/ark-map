@@ -44,8 +44,10 @@ import {
 } from "./effectCells.ts";
 import {
   levelHiddenGroupSources,
+  levelSkippedHiddenGroupSources,
   noHiddenGroupSources,
   type HiddenGroupSourceCatalog,
+  type SkippedHiddenGroupSource,
 } from "./hiddenGroupSources.ts";
 import { plainText } from "./plainText.ts";
 import type {
@@ -454,6 +456,13 @@ class DataGaps {
       this.list.push({ kind: "unknownModifier", key });
     }
   }
+
+  /** Items switching the level's 隱藏組, left out of its 隱藏組來源 for their kind; each once. */
+  hiddenGroupSourcesMissing(items: readonly SkippedHiddenGroupSource[]): void {
+    for (const { item, name } of items) {
+      this.list.push({ kind: "hiddenGroupSourceMissing", item, name });
+    }
+  }
 }
 
 function convertDevices(
@@ -563,6 +572,8 @@ export function convertLevel(
     .map((a): RawEnemyDbRef => ({ useDb: true, id: a.key, level: 0, overwrittenData: null }));
   const map = convertMap(raw.mapData, decode);
   const gaps = new DataGaps();
+  const tags = hiddenGroupTags(raw);
+  gaps.hiddenGroupSourcesMissing(levelSkippedHiddenGroupSources(hiddenGroupSources, levelId, tags));
   return {
     levelId,
     options: { characterLimit, maxLifePoint, initialCost, maxCost, moveMultiplier },
@@ -581,7 +592,7 @@ export function convertLevel(
       [...refs, ...branchOnly].map((ref) => [ref.id, resolveEnemy(catalog, ref, decode)]),
     ),
     devices: convertDevices(raw, map, devices, decode, gaps, onUnknownDevice, onUnknownRangeId),
-    hiddenGroupSources: levelHiddenGroupSources(hiddenGroupSources, levelId, hiddenGroupTags(raw)),
+    hiddenGroupSources: levelHiddenGroupSources(hiddenGroupSources, levelId, tags),
     dataGaps: gaps.list,
   };
 }
