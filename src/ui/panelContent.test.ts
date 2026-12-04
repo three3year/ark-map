@@ -709,10 +709,11 @@ describe("資料缺口", () => {
     ],
   });
 
-  it("擋路未確認 only: the opening line, then 可能影響敵人位置 with one line, no 只影響顯示", () => {
+  it("擋路未確認 only: its line, no 只影響顯示, then the note", () => {
     expect(dataGapTooltip(unknownCrates())).toEqual({
-      intro: "資料缺口:本站還不認得的資料,先用預設處理,相關結果可能不準。",
-      groups: [{ title: "可能影響敵人位置", items: ["障礙物:是否擋路未確認(當作不擋路)"] }],
+      movement: ["障礙物:是否擋路未確認(當作不擋路)"],
+      display: [],
+      note: "資料缺口:本站還不認得的資料,先用預設處理,相關結果可能不準。",
     });
   });
 
@@ -734,39 +735,33 @@ describe("資料缺口", () => {
       enumGap("enemyLevelType", 2),
       enumGap("difficultyMask", 4),
     ];
-    expect(dataGapTooltip(level)?.groups).toEqual([
-      {
-        title: "可能影響敵人位置",
-        items: [
-          "障礙物:是否擋路未確認(當作不擋路)",
-          "SUMMON:不認得的動作類型(略過這個動作)",
-          "7:不認得的檢查點類型",
-          "9:不認得的地形通行設定(當作不能走)",
-          "enemyMotion = 7:不認得的資料",
-          "difficultyMask = 4:不認得的資料",
-        ],
-      },
-      {
-        title: "只影響顯示",
-        items: [
-          "heightType = 5:不認得的資料",
-          "buildableType = 9:不認得的資料",
-          "enemyLevelType = 2:不認得的資料",
-        ],
-      },
-    ]);
+    expect(dataGapTooltip(level)).toMatchObject({
+      movement: [
+        "障礙物:是否擋路未確認(當作不擋路)",
+        "SUMMON:不認得的動作類型(略過這個動作)",
+        "7:不認得的檢查點類型",
+        "9:不認得的地形通行設定(當作不能走)",
+        "enemyMotion = 7:不認得的資料",
+        "difficultyMask = 4:不認得的資料",
+      ],
+      display: [
+        "heightType = 5:不認得的資料",
+        "buildableType = 9:不認得的資料",
+        "enemyLevelType = 2:不認得的資料",
+      ],
+    });
   });
 
-  it("隱藏組來源缺漏 goes under 只影響顯示, after 可能影響敵人位置, by its item's name", () => {
+  it("隱藏組來源缺漏 goes under 只影響顯示, by its item's name", () => {
     const level = unknownCrates();
     level.dataGaps = [
       { kind: "hiddenGroupSourceMissing", item: "rogue_6_relic_final_7", name: "谒日之祈" },
       ...level.dataGaps,
     ];
-    expect(dataGapTooltip(level)?.groups).toEqual([
-      { title: "可能影響敵人位置", items: ["障礙物:是否擋路未確認(當作不擋路)"] },
-      { title: "只影響顯示", items: ["谒日之祈:隱藏組來源缺漏"] },
-    ]);
+    expect(dataGapTooltip(level)).toMatchObject({
+      movement: ["障礙物:是否擋路未確認(當作不擋路)"],
+      display: ["谒日之祈:隱藏組來源缺漏"],
+    });
     expect(deviceDataGapLines(level, 1 as DeviceIndex)).toEqual(["是否擋路未確認(當作不擋路)"]);
   });
 
@@ -800,19 +795,20 @@ describe("資料缺口", () => {
     return level;
   };
 
-  it("作用範圍不明 goes under 只影響顯示, after 可能影響敵人位置", () => {
-    expect(dataGapTooltip(unclearCrate())!.groups).toEqual([
-      { title: "可能影響敵人位置", items: ["障礙物:是否擋路未確認(當作不擋路)"] },
-      { title: "只影響顯示", items: ["障礙物:作用範圍不明"] },
-    ]);
+  it("作用範圍不明 goes under 只影響顯示", () => {
+    expect(dataGapTooltip(unclearCrate())).toMatchObject({
+      movement: ["障礙物:是否擋路未確認(當作不擋路)"],
+      display: ["障礙物:作用範圍不明"],
+    });
   });
 
   it("作用範圍不明 alone: only 只影響顯示", () => {
     const level = unclearCrate();
     level.dataGaps = level.dataGaps.filter((g) => g.kind === "unclearEffect");
-    expect(dataGapTooltip(level)!.groups).toEqual([
-      { title: "只影響顯示", items: ["障礙物:作用範圍不明"] },
-    ]);
+    expect(dataGapTooltip(level)).toMatchObject({
+      movement: [],
+      display: ["障礙物:作用範圍不明"],
+    });
   });
 
   it("a selected device a 作用範圍不明 lists gets its line; one of the same key it does not list gets none", () => {
@@ -829,15 +825,13 @@ describe("資料缺口", () => {
     ]);
   });
 
-  it("不認得的難度修正: under 可能影響敵人位置 by its raw key, after 擋路未確認; no device line", () => {
+  it("不認得的難度修正: by its raw key, after 擋路未確認; no device line", () => {
     const level = unknownCrates();
     level.dataGaps = [{ kind: "unknownModifier", key: "made_up_buff" }, ...level.dataGaps];
-    expect(dataGapTooltip(level)?.groups).toEqual([
-      {
-        title: "可能影響敵人位置",
-        items: ["障礙物:是否擋路未確認(當作不擋路)", "made_up_buff:不認得的難度修正"],
-      },
-    ]);
+    expect(dataGapTooltip(level)).toMatchObject({
+      movement: ["障礙物:是否擋路未確認(當作不擋路)", "made_up_buff:不認得的難度修正"],
+      display: [],
+    });
     expect(deviceDataGapLines(level, 0 as DeviceIndex)).toEqual(["是否擋路未確認(當作不擋路)"]);
   });
 });

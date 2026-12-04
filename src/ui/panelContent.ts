@@ -542,9 +542,7 @@ export const levelNumbers = (options: LevelOptions): string =>
     [strings.maxCost, options.maxCost],
   ]);
 
-const dataGapGroups = ["movement", "display"] as const;
-
-export type DataGapGroup = (typeof dataGapGroups)[number];
+type DataGapGroup = "movement" | "display";
 
 /** Each kind's group, in the order a group lists them. */
 const dataGapKinds: Record<DataGapKind, DataGapGroup> = {
@@ -594,26 +592,14 @@ function dataGapText(level: Level, gap: DataGap): string {
   }
 }
 
-export interface DataGapTooltipGroup {
-  title: string;
-  items: string[];
-}
-
-export interface DataGapTooltip {
-  intro: string;
-  groups: DataGapTooltipGroup[];
-}
+export type DataGapTooltip = Record<DataGapGroup, string[]> & { note: string };
 
 export function dataGapTooltip(level: Level): DataGapTooltip | null {
   if (level.dataGaps.length === 0) return null;
   const gaps = byKind(level.dataGaps);
-  const groups = dataGapGroups.flatMap((group) => {
-    const items = gaps
-      .filter((gap) => dataGapGroup(gap) === group)
-      .map((gap) => dataGapText(level, gap));
-    return items.length > 0 ? [{ title: strings.dataGapGroups[group], items }] : [];
-  });
-  return { intro: strings.dataGapIntro, groups };
+  const lines = (group: DataGapGroup) =>
+    gaps.filter((gap) => dataGapGroup(gap) === group).map((gap) => dataGapText(level, gap));
+  return { movement: lines("movement"), display: lines("display"), note: strings.dataGapNote };
 }
 
 export const deviceDataGapLines = (level: Level, index: DeviceIndex): string[] =>
