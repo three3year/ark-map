@@ -111,7 +111,12 @@
   .tip p + p {
     margin-top: 4px;
   }
+  /* The tip is inverted: --bg is its text colour. */
   .tip .note {
+    margin-top: 8px;
+    padding-top: 6px;
+    border-top: 1px solid color-mix(in srgb, var(--bg) 30%, transparent);
+    color: color-mix(in srgb, var(--bg) 62%, var(--fg));
     font-size: 0.78rem;
   }
 </style>
