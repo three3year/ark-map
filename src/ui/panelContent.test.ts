@@ -712,7 +712,7 @@ describe("資料缺口", () => {
   it("擋路未確認 only: the opening line, then 可能影響敵人位置 with one line, no 只影響顯示", () => {
     expect(dataGapTooltip(unknownCrates())).toEqual({
       intro: "資料缺口:本站還不認得的資料,先用預設處理,相關結果可能不準。",
-      groups: [{ title: "可能影響敵人位置", items: ["是否擋路未確認:障礙物(當作不擋路)"] }],
+      groups: [{ title: "可能影響敵人位置", items: ["障礙物:是否擋路未確認(當作不擋路)"] }],
     });
   });
 
@@ -738,20 +738,20 @@ describe("資料缺口", () => {
       {
         title: "可能影響敵人位置",
         items: [
-          "是否擋路未確認:障礙物(當作不擋路)",
-          "不認得的動作類型:SUMMON(略過這個動作)",
-          "不認得的檢查點類型:7",
-          "不認得的地形通行設定:9(當作不能走)",
-          "不認得的資料:enemyMotion = 7",
-          "不認得的資料:difficultyMask = 4",
+          "障礙物:是否擋路未確認(當作不擋路)",
+          "SUMMON:不認得的動作類型(略過這個動作)",
+          "7:不認得的檢查點類型",
+          "9:不認得的地形通行設定(當作不能走)",
+          "enemyMotion = 7:不認得的資料",
+          "difficultyMask = 4:不認得的資料",
         ],
       },
       {
         title: "只影響顯示",
         items: [
-          "不認得的資料:heightType = 5",
-          "不認得的資料:buildableType = 9",
-          "不認得的資料:enemyLevelType = 2",
+          "heightType = 5:不認得的資料",
+          "buildableType = 9:不認得的資料",
+          "enemyLevelType = 2:不認得的資料",
         ],
       },
     ]);
@@ -764,8 +764,8 @@ describe("資料缺口", () => {
       ...level.dataGaps,
     ];
     expect(dataGapTooltip(level)?.groups).toEqual([
-      { title: "可能影響敵人位置", items: ["是否擋路未確認:障礙物(當作不擋路)"] },
-      { title: "只影響顯示", items: ["隱藏組來源缺漏:谒日之祈"] },
+      { title: "可能影響敵人位置", items: ["障礙物:是否擋路未確認(當作不擋路)"] },
+      { title: "只影響顯示", items: ["谒日之祈:隱藏組來源缺漏"] },
     ]);
     expect(deviceDataGapLines(level, 1 as DeviceIndex)).toEqual(["是否擋路未確認(當作不擋路)"]);
   });
@@ -802,8 +802,8 @@ describe("資料缺口", () => {
 
   it("作用範圍不明 goes under 只影響顯示, after 可能影響敵人位置", () => {
     expect(dataGapTooltip(unclearCrate())!.groups).toEqual([
-      { title: "可能影響敵人位置", items: ["是否擋路未確認:障礙物(當作不擋路)"] },
-      { title: "只影響顯示", items: ["作用範圍不明:障礙物"] },
+      { title: "可能影響敵人位置", items: ["障礙物:是否擋路未確認(當作不擋路)"] },
+      { title: "只影響顯示", items: ["障礙物:作用範圍不明"] },
     ]);
   });
 
@@ -811,7 +811,7 @@ describe("資料缺口", () => {
     const level = unclearCrate();
     level.dataGaps = level.dataGaps.filter((g) => g.kind === "unclearEffect");
     expect(dataGapTooltip(level)!.groups).toEqual([
-      { title: "只影響顯示", items: ["作用範圍不明:障礙物"] },
+      { title: "只影響顯示", items: ["障礙物:作用範圍不明"] },
     ]);
   });
 
@@ -835,7 +835,7 @@ describe("資料缺口", () => {
     expect(dataGapTooltip(level)?.groups).toEqual([
       {
         title: "可能影響敵人位置",
-        items: ["是否擋路未確認:障礙物(當作不擋路)", "不認得的難度修正:made_up_buff"],
+        items: ["障礙物:是否擋路未確認(當作不擋路)", "made_up_buff:不認得的難度修正"],
       },
     ]);
     expect(deviceDataGapLines(level, 0 as DeviceIndex)).toEqual(["是否擋路未確認(當作不擋路)"]);
