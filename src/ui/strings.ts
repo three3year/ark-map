@@ -14,7 +14,6 @@ import type {
   Adjustment,
   AttributeTooltip,
   AttributeValue,
-  DataGapGroup,
   EnemyAttributeKey,
 } from "./panelContent.ts";
 import type { TerrainIcon } from "./terrain.ts";
@@ -337,11 +336,8 @@ export const strings = {
       .filter((part) => part !== null)
       .join(", "),
   dataGap: "資料缺口",
-  dataGapIntro: "資料缺口:本站還不認得的資料,先用預設處理,相關結果可能不準。",
-  dataGapGroups: {
-    movement: "可能影響敵人位置",
-    display: "只影響顯示",
-  } satisfies Record<DataGapGroup, string>,
+  dataGapNote: "資料缺口:本站還不認得的資料,先用預設處理,相關結果可能不準。",
+  dataGapDisplayOnly: "只影響顯示",
   dataGapItems: {
     unknownBlocker: (device: string) => `${device}:是否擋路未確認(當作不擋路)`,
     actionType: (value: number | string) => `${value}:不認得的動作類型(略過這個動作)`,

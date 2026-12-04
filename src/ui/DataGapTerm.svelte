@@ -59,15 +59,22 @@
   style:top="{top}px"
   bind:this={tip}
 >
-  <p>{tooltip.intro}</p>
-  {#each tooltip.groups as group (group.title)}
+  {#if tooltip.movement.length > 0}
     <p>
-      <strong>{group.title}</strong>
-      {#each group.items as item, i (i)}
+      {#each tooltip.movement as item, i (i)}
+        {#if i > 0}<br />{/if}{item}
+      {/each}
+    </p>
+  {/if}
+  {#if tooltip.display.length > 0}
+    <p>
+      <strong>{strings.dataGapDisplayOnly}</strong>
+      {#each tooltip.display as item, i (i)}
         <br />{item}
       {/each}
     </p>
-  {/each}
+  {/if}
+  <p class="note">{tooltip.note}</p>
 </div>
 
 <style>
@@ -103,5 +110,8 @@
   }
   .tip p + p {
     margin-top: 4px;
+  }
+  .tip .note {
+    font-size: 0.78rem;
   }
 </style>
