@@ -1,6 +1,7 @@
 // 介面文字(繁中)。All user-facing text lives here.
 import type {
   AreaKind,
+  DeviceDataGap,
   EnemyAttributeField,
   HiddenGroupSourceKind,
   KnownModifierKey,
@@ -13,6 +14,7 @@ import type {
   Adjustment,
   AttributeTooltip,
   AttributeValue,
+  DataGapGroup,
   EnemyAttributeKey,
 } from "./panelContent.ts";
 import type { TerrainIcon } from "./terrain.ts";
@@ -334,6 +336,26 @@ export const strings = {
     ]
       .filter((part) => part !== null)
       .join(", "),
+  dataGap: "資料缺口",
+  dataGapIntro: "資料缺口:本站還不認得的資料,先用預設處理,相關結果可能不準。",
+  dataGapGroups: {
+    movement: "可能影響敵人位置",
+    display: "只影響顯示",
+  } satisfies Record<DataGapGroup, string>,
+  dataGapItems: {
+    unknownBlocker: (device: string) => `是否擋路未確認:${device}(當作不擋路)`,
+    actionType: (value: number | string) => `不認得的動作類型:${value}(略過這個動作)`,
+    checkpointType: (value: number | string) => `不認得的檢查點類型:${value}`,
+    passableMask: (value: number | string) => `不認得的地形通行設定:${value}(當作不能走)`,
+    unknownEnum: (field: string, value: number | string) => `不認得的資料:${field} = ${value}`,
+    unclearEffect: (device: string) => `作用範圍不明:${device}`,
+    unknownModifier: (key: string) => `不認得的難度修正:${key}`,
+    hiddenGroupSourceMissing: (item: string) => `隱藏組來源缺漏:${item}`,
+  },
+  deviceDataGaps: {
+    unknownBlocker: "是否擋路未確認(當作不擋路)",
+    unclearEffect: "作用範圍不明",
+  } satisfies Record<DeviceDataGap["kind"], string>,
   deselect: "取消選取",
   stow: "收起",
   show: "顯示",

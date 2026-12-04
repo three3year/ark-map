@@ -50,7 +50,14 @@
   import SpawnTable, { combinedStow, type RowStow } from "./SpawnTable.svelte";
   import TimelineBar from "./TimelineBar.svelte";
   import WaveSelect from "./WaveSelect.svelte";
-  import { attackRadius, enemyAttributes, hiddenGroupText } from "./panelContent.ts";
+  import DataGapTerm from "./DataGapTerm.svelte";
+  import {
+    attackRadius,
+    dataGapTooltip,
+    deviceDataGapLines,
+    enemyAttributes,
+    hiddenGroupText,
+  } from "./panelContent.ts";
   import { stageLabel, strings, variantLabel } from "./strings.ts";
 
   interface Props {
@@ -150,6 +157,7 @@
     ...timeline.devicesAt(t).map(drawnDevice(false)),
   ]);
   const endpoints = $derived(routeEndpoints(timeline));
+  const gapTooltip = $derived(dataGapTooltip(level));
 
   /** The one thing selected: an individual (by {@link individualKey}) or a device, in a wave. */
   type Selection =
@@ -394,6 +402,9 @@
     {@render siteTitle(backToArea, viewToggle)}
     <div class="title-line">
       <h2>{stageLabel(stage)}</h2>
+      {#if gapTooltip}
+        <DataGapTerm tooltip={gapTooltip} />
+      {/if}
       {#if stage.variants.length > 1}
         <div class="variants segmented" role="group" aria-label={strings.variantPicker}>
           {#each stage.variants as v (v.id)}
@@ -481,6 +492,9 @@
           {#if device.description}
             <span class="device-description">{device.description}</span>
           {/if}
+          {#each deviceDataGapLines(level, index) as line (line)}
+            <span class="device-description">{line}</span>
+          {/each}
         </div>
         <span class="selection-actions">
           {#if device.blocker}

@@ -1,7 +1,7 @@
 // The level model: the site's level JSON, written by the data pipeline and read by the
 // browser. Vocabulary follows GLOSSARY.md.
 import type { EnemyAttributeFields } from "./enemyAttributes.ts";
-import type { ActionType, CheckpointType, Direction } from "./enums.ts";
+import type { ActionType, CheckpointType, Direction, GapEnumField } from "./enums.ts";
 
 /** 格: row 0 is the bottom row, col 0 the left column. */
 export interface Cell {
@@ -199,6 +199,66 @@ export interface Level {
   devices: Device[];
   /** 隱藏組來源 by 隱藏組 tag, in theme-table order; tags without a source are absent. */
   hiddenGroupSources: Record<string, HiddenGroupSource[]>;
+  /** 資料缺口 of the whole level file, in the order the pipeline met them; one per kind and value. */
+  dataGaps: DataGap[];
+}
+
+/** 資料缺口: something in the level file the site does not know yet, handled by a default. */
+export type DataGap =
+  | UnknownBlockerGap
+  | UnknownEnumGap
+  | UnclearEffectGap
+  | UnknownModifierGap
+  | HiddenGroupSourceMissingGap;
+
+export type DataGapKind = DataGap["kind"];
+
+export type DeviceDataGap = Extract<DataGap, { devices: DeviceIndex[] }>;
+
+/** 擋路未確認: a device key in neither blocker list, taken as not blocking. */
+export interface UnknownBlockerGap {
+  kind: "unknownBlocker";
+  key: string;
+  /** Every device of the level with this key. */
+  devices: DeviceIndex[];
+}
+
+/** 不認得的列舉值: a value of an enum field with no known name, kept as written. */
+export interface UnknownEnumGap {
+  kind: "unknownEnum";
+  field: GapEnumField;
+  value: number | string;
+}
+
+/**
+ * 作用範圍不明: devices whose 作用範圍 may be missing from the map or wrong: their key's range id
+ * is not in the range table, or a 朝向 or 階段 with no known name hides or changes their range.
+ */
+export interface UnclearEffectGap {
+  kind: "unclearEffect";
+  key: string;
+  /**
+   * The devices affected, in level order: every device of the key for a missing range id, only
+   * those whose range the unknown 朝向 or 階段 hides or changes otherwise.
+   */
+  devices: DeviceIndex[];
+}
+
+/** 不認得的難度修正: a 難度修正 key not on the known list, not applied. */
+export interface UnknownModifierGap {
+  kind: "unknownModifier";
+  key: string;
+}
+
+/**
+ * 隱藏組來源缺漏: a 集成戰略 item that opens or closes one of the level's 隱藏組, left out of
+ * `Level.hiddenGroupSources` because the site does not know its kind.
+ */
+export interface HiddenGroupSourceMissingGap {
+  kind: "hiddenGroupSourceMissing";
+  item: string;
+  /** TW name, else CN, else the item id. */
+  name: string;
 }
 
 /** 隱藏組來源: a 集成戰略 item of the level's theme that opens or closes a 隱藏組. */

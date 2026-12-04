@@ -30,7 +30,13 @@ import {
 } from "./convertLevel.ts";
 import { noEffectTables } from "./effectCells.ts";
 import { buildHiddenGroupSourceCatalog } from "./hiddenGroupSources.ts";
-import type { RawEnemyData, RawEnemyDbRef, RawLevel, RawTokenInst } from "./raw.ts";
+import type {
+  RawEnemyData,
+  RawEnemyDbRef,
+  RawLevel,
+  RawRoguelikeTopicTable,
+  RawTokenInst,
+} from "./raw.ts";
 
 const enemyCatalog = () => buildEnemyCatalog(rawEnemyDatabase(), rawEnemyHandbook());
 const noDeviceTables: DeviceTables = { names: { cn: {}, tw: {} }, effects: noEffectTables };
@@ -219,6 +225,35 @@ describe("numeric enums (older activity files)", () => {
     ]);
     expect(level.routes[1]!.checkpoints[0]!.type).toBe("UNKNOWN_JUMP");
     expect(level.waves[0]!.fragments[0]!.actions[0]!.actionType).toBe("UNKNOWN_SUMMON");
+  });
+
+  it("資料缺口: an action type it does not know is one 不認得的列舉值, though met twice", () => {
+    const raw = rawFixture("level_main_01-07");
+    for (const fragment of raw.waves[0]!.fragments.slice(0, 2)) {
+      fragment.actions[0]!.actionType = "SUMMON";
+    }
+    const level = convertLevel("main_01-07", raw, enemyCatalog(), { onUnknownEnum: () => {} });
+    expect(level.dataGaps).toEqual([{ kind: "unknownEnum", field: "actionType", value: "SUMMON" }]);
+  });
+
+  it("資料缺口: each unknown value of a field is one 不認得的列舉值, in the order conversion meets them", () => {
+    const raw = rawFixture("level_act14mini_08");
+    (raw.routes![4]!.checkpoints![1]! as { type: number }).type = 7;
+    raw.waves[0]!.fragments[0]!.actions[0]!.actionType = 3;
+    raw.runes![0]!.difficultyMask = 4;
+    for (const tile of raw.mapData.tiles) {
+      if (tile.tileKey === "tile_road") tile.passableMask = 9;
+    }
+    const ref = raw.enemyDbRefs![0]!;
+    ref.overwrittenData = { ...ref.overwrittenData, motion: { m_defined: true, m_value: 7 } };
+    const level = convertLevel("act14mini_08", raw, enemyCatalog(), { onUnknownEnum: () => {} });
+    expect(level.dataGaps).toEqual([
+      { kind: "unknownEnum", field: "passableMask", value: 9 },
+      { kind: "unknownEnum", field: "difficultyMask", value: 4 },
+      { kind: "unknownEnum", field: "checkpointType", value: 7 },
+      { kind: "unknownEnum", field: "actionType", value: 3 },
+      { kind: "unknownEnum", field: "enemyMotion", value: 7 },
+    ]);
   });
 });
 
@@ -610,6 +645,44 @@ describe("隱藏組來源", () => {
     expect(unknown).toEqual(["rogue_4_relic_explore_5 MADE_UP"]);
     expect(level.hiddenGroupSources["cargo"]).toBeUndefined();
   });
+
+  it("資料缺口: a skipped item is one 隱藏組來源缺漏 of each level with its 隱藏組, not of the theme's others", () => {
+    const { cn, tw } = rawTables();
+    for (const item of ["rogue_6_relic_final_7", "rogue_6_relic_final_8"]) {
+      cn.roguelike.details["rogue_6"]!.items[item]!.type = "MADE_UP";
+    }
+    const unknown: string[] = [];
+    const catalog = buildHiddenGroupSourceCatalog(cn.roguelike, tw.roguelike, (item) =>
+      unknown.push(item),
+    );
+    const convert = (name: string) =>
+      convertLevel(name, rawFixture(name), enemyCatalog(), { hiddenGroupSources: catalog });
+    expect(convert("level_rogue6_3-1_dlc1").dataGaps).toEqual([
+      { kind: "hiddenGroupSourceMissing", item: "rogue_6_relic_final_7", name: "谒日之祈" },
+      { kind: "hiddenGroupSourceMissing", item: "rogue_6_relic_final_8", name: "祭日之契" },
+    ]);
+    expect(convert("level_rogue6_5-1").dataGaps).toEqual([]);
+    expect(unknown).toEqual(["rogue_6_relic_final_7", "rogue_6_relic_final_8"]);
+  });
+
+  it("資料缺口: a skipped item's name is the TW one, else the CN one, else its id", () => {
+    const { cn, tw } = rawTables();
+    for (const table of [cn.roguelike, tw.roguelike]) {
+      table.details["rogue_4"]!.items["rogue_4_relic_explore_5"]!.type = "MADE_UP";
+    }
+    const gapsWith = (cnTable: RawRoguelikeTopicTable, twTable: RawRoguelikeTopicTable) =>
+      convertLevel("level_rogue4_1-2", rawFixture("level_rogue4_1-2"), enemyCatalog(), {
+        hiddenGroupSources: buildHiddenGroupSourceCatalog(cnTable, twTable, () => {}),
+      }).dataGaps;
+    const gap = (name: string) => [
+      { kind: "hiddenGroupSourceMissing", item: "rogue_4_relic_explore_5", name },
+    ];
+    expect(gapsWith(cn.roguelike, tw.roguelike)).toEqual(gap("牧馱人的搖鈴"));
+    delete tw.roguelike.details["rogue_4"]!.items["rogue_4_relic_explore_5"];
+    expect(gapsWith(cn.roguelike, tw.roguelike)).toEqual(gap("牧驮人的摇铃"));
+    delete cn.roguelike.details["rogue_4"]!.items["rogue_4_relic_explore_5"];
+    expect(gapsWith(cn.roguelike, tw.roguelike)).toEqual(gap("rogue_4_relic_explore_5"));
+  });
 });
 
 describe("難度修正", () => {
@@ -653,6 +726,17 @@ describe("難度修正", () => {
       ["e", ["NORMAL", "FOUR_STAR"]],
       ["f", ["SIX_STAR"]],
     ]);
+  });
+
+  it("資料缺口: a key not on the known list is one 不認得的難度修正, however often and wherever it applies", () => {
+    const raw = rawFixture("level_main_04-04");
+    raw.runes!.push(
+      { difficultyMask: "SIX_STAR", key: "made_up_buff", blackboard: [] },
+      { difficultyMask: "NORMAL", key: "made_up_buff", blackboard: [] },
+    );
+    const level = convertFixture(raw);
+    expect(level.dataGaps).toEqual([{ kind: "unknownModifier", key: "made_up_buff" }]);
+    expect(level.modifiers.map((m) => m.key)).toContain("made_up_buff");
   });
 });
 
@@ -856,6 +940,21 @@ describe("裝置", () => {
     ]);
   });
 
+  it("資料缺口: a key in neither blocker list is one 擋路未確認, listing each device that uses it", () => {
+    const raw = rawFixture("level_act16d5_ex06");
+    for (const token of raw.predefines!.tokenInsts!) {
+      if (token.inst.characterKey === "trap_001_crate") token.inst.characterKey = "trap_999_new";
+    }
+    const level = convertLevel("WR-EX-6", raw, enemyCatalog(), { onUnknownDevice: () => {} });
+    expect(level.dataGaps).toEqual([
+      { kind: "unknownBlocker", key: "trap_999_new", devices: [0, 1, 2] },
+    ]);
+  });
+
+  it("資料缺口: a level the site knows wholly has none", () => {
+    expect(loadFixtureLevel("level_act16d5_ex06").dataGaps).toEqual([]);
+  });
+
   it("every device key of the fixture levels is in one of the blocker lists", () => {
     const unknown: string[] = [];
     for (const name of fixtureLevelNames()) {
@@ -949,7 +1048,7 @@ describe("作用範圍", () => {
       ["trap_007_ballis#1", "LEFT", [at(3, 9), at(3, 10)]],
       ["trap_007_ballis#2", "DOWN", [at(5, 6), at(6, 6)]],
       ["trap_007_ballis#8", "RIGHT", [at(4, 2), at(4, 3)]],
-    ])("%s facing %s", (alias, _facing, cells) => {
+    ])("%s 朝向 %s", (alias, _direction, cells) => {
       expect(effectOf("level_main_05-10", alias)).toEqual(cells);
     });
   });
@@ -1035,6 +1134,114 @@ describe("作用範圍", () => {
     expect(facilities.map((d) => d.effectCells)).toEqual([[], []]);
   });
 
+  it("資料缺口: a range id the range table lacks is one 作用範圍不明, listing every device of the key", () => {
+    const { cn, tw } = rawCharacterTables();
+    cn["trap_271_fowstn"]!.phases = [{ rangeId: "x-404" }, { rangeId: null }];
+    const raw = rawFixture("level_main_16-02");
+    const second = raw.predefines!.tokenInsts!.find((t) => t.alias === "trap_271_fowstn#2")!;
+    second.inst.phase = "PHASE_1";
+    const unknown: string[] = [];
+    const level = convertLevel("16-2", raw, enemyCatalog(), {
+      devices: buildDeviceCatalog(new Set(), {
+        names: { cn, tw },
+        effects: fixtureEffectTables(cn),
+      }),
+      onUnknownRangeId: (rangeId) => unknown.push(rangeId),
+    });
+    expect(unknown).toEqual(["x-404"]);
+    expect(level.devices.map((d) => d.alias)).toEqual([
+      "trap_270_spawnp#1",
+      "trap_271_fowstn#1",
+      "trap_271_fowstn#2",
+      "trap_272_nomstn#1",
+      "trap_272_nomstn#2",
+    ]);
+    expect(level.dataGaps).toEqual([
+      { kind: "unclearEffect", key: "trap_271_fowstn", devices: [1, 2] },
+    ]);
+  });
+
+  it("資料缺口: an unknown 朝向 is a 作用範圍不明 of that device alone, not an unknown enum", () => {
+    const raw = rawFixture("level_main_05-10");
+    const token = raw.predefines!.tokenInsts!.find((t) => t.alias === "trap_007_ballis#8")!;
+    token.direction = 9;
+    const level = convertLevel("5-10", raw, enemyCatalog(), {
+      devices: fixtureDeviceCatalog(),
+      onUnknownEnum: () => {},
+    });
+    const index = level.devices.findIndex((d) => d.alias === "trap_007_ballis#8");
+    expect(level.devices.filter((d) => d.key === "trap_007_ballis").length).toBeGreaterThan(1);
+    expect(level.dataGaps).toEqual([
+      { kind: "unclearEffect", key: "trap_007_ballis", devices: [index] },
+    ]);
+  });
+
+  it("資料缺口: an unknown 階段 is a 作用範圍不明 of those devices alone", () => {
+    const raw = rawFixture("level_main_16-02");
+    const second = raw.predefines!.tokenInsts!.find((t) => t.alias === "trap_271_fowstn#2")!;
+    second.inst.phase = 5;
+    const level = convertLevel("16-2", raw, enemyCatalog(), {
+      devices: fixtureDeviceCatalog(),
+      onUnknownEnum: () => {},
+    });
+    const index = level.devices.findIndex((d) => d.alias === "trap_271_fowstn#2");
+    expect(level.dataGaps).toEqual([
+      { kind: "unclearEffect", key: "trap_271_fowstn", devices: [index] },
+    ]);
+  });
+
+  it.each([
+    ["a 障礙物 the character table gives no range", "level_act13mini_06", "trap_001_crate"],
+    ["a 碎石 whose range is only its own cell", "level_act10mini_01", "trap_027_stone"],
+  ])("資料缺口: an unknown 朝向 or 階段 on %s is none", (_device, levelName, key) => {
+    for (const change of ["direction", "phase"] as const) {
+      const raw = rawFixture(levelName);
+      const token = raw.predefines!.tokenInsts!.find((t) => t.inst.characterKey === key)!;
+      if (change === "direction") token.direction = 9;
+      else token.inst.phase = 5;
+      const level = convertLevel(levelName, raw, enemyCatalog(), {
+        devices: fixtureDeviceCatalog(),
+        onUnknownEnum: () => {},
+      });
+      expect(level.dataGaps.filter((g) => g.kind === "unclearEffect")).toEqual([]);
+    }
+  });
+
+  function cannonsWithTalentPhase(phase: string, candidates: (index: number) => boolean) {
+    const { cn, tw } = rawCharacterTables();
+    for (const talent of cn["trap_196_cnnon"]!.talents!) {
+      talent.candidates!.forEach((c, i) => {
+        if (candidates(i)) c.unlockCondition.phase = phase;
+      });
+    }
+    const unknown: [string, number | string][] = [];
+    const level = convertLevel("EP-8", rawFixture("level_act39side_08"), enemyCatalog(), {
+      devices: buildDeviceCatalog(new Set(), {
+        names: { cn, tw },
+        effects: fixtureEffectTables(cn),
+      }),
+      onUnknownEnum: (field, value) => unknown.push([field, value]),
+    });
+    return { level, unknown };
+  }
+
+  it("資料缺口: an unknown 階段 of a talent the device could not unlock anyway is none", () => {
+    const { level, unknown } = cannonsWithTalentPhase("PHASE_9", (i) => i === 5);
+    expect(unknown.length).toBeGreaterThan(0);
+    expect(unknown).toEqual(unknown.map(() => ["phase", "PHASE_9"]));
+    expect(level.dataGaps).toEqual([]);
+  });
+
+  it("資料缺口: an unknown 階段 of a talent that gives the range is a 作用範圍不明 of those devices", () => {
+    const { level } = cannonsWithTalentPhase("PHASE_9", () => true);
+    const cannons = level.devices.flatMap((d, i) => (d.key === "trap_196_cnnon" ? [i] : []));
+    expect(cannons.length).toBeGreaterThan(0);
+    expect(cannons.map((i) => level.devices[i]!.effectCells)).toEqual(cannons.map(() => []));
+    expect(level.dataGaps).toEqual([
+      { kind: "unclearEffect", key: "trap_196_cnnon", devices: cannons },
+    ]);
+  });
+
   it.each([5, "PHASE_5"])(
     "a device at an unknown 階段 (%s) gets none, and the 階段 is warned about",
     (phase) => {
@@ -1051,7 +1258,7 @@ describe("作用範圍", () => {
     },
   );
 
-  it("a device facing an unknown direction gets none, and the facing is warned about", () => {
+  it("a device with an unknown 朝向 gets none, and the 朝向 is warned about", () => {
     const raw = rawFixture("level_main_05-10");
     const token = raw.predefines!.tokenInsts!.find((t) => t.alias === "trap_007_ballis#8")!;
     token.direction = 9;
@@ -1064,6 +1271,19 @@ describe("作用範圍", () => {
     expect(ballista.direction).toBe("UNKNOWN_9");
     expect(ballista.effectCells).toEqual([]);
     expect(unknown).toEqual([["direction", 9]]);
+  });
+
+  it("資料缺口: an unknown 朝向 or 階段 is no 不認得的列舉值", () => {
+    const raw = rawFixture("level_main_05-10");
+    for (const token of raw.predefines!.tokenInsts!) {
+      token.direction = 9;
+      token.inst.phase = 5;
+    }
+    const level = convertLevel("5-10", raw, enemyCatalog(), {
+      devices: fixtureDeviceCatalog(),
+      onUnknownEnum: () => {},
+    });
+    expect(level.dataGaps.filter((g) => g.kind === "unknownEnum")).toEqual([]);
   });
 
   it.each([

@@ -4,14 +4,19 @@ import {
   checkpointTypes,
   directions,
   enemyAttributeFields,
+  isGapEnumField,
+  isKnownModifierKey,
   isSpawn,
   withoutNames,
   type ActionType,
   type CheckpointType,
+  type DataGap,
+  type DeviceIndex,
   type DeviceInfo,
   type Direction,
   type LevelFile,
   type NameTable,
+  type NumericEnumField,
   type UnknownEnum,
 } from "../src/level/index.ts";
 import type {
@@ -30,15 +35,18 @@ import type {
 } from "../src/level/index.ts";
 import { blockerKeys, nonBlockerKeys } from "./deviceKinds.ts";
 import {
-  effectCells,
+  deviceEffect,
   noEffectTables,
+  phases,
   warnUnknownRangeId,
   type EffectContext,
   type EffectTables,
+  type PhaseIndex,
   type UnknownRangeIdHandler,
 } from "./effectCells.ts";
 import {
   levelHiddenGroupSources,
+  levelSkippedHiddenGroupSources,
   noHiddenGroupSources,
   type HiddenGroupSourceCatalog,
 } from "./hiddenGroupSources.ts";
@@ -54,6 +62,7 @@ import type {
   RawLevel,
   RawRoute,
   RawRune,
+  RawTokenInst,
   Slot,
 } from "./raw.ts";
 
@@ -116,9 +125,7 @@ const numericEnums = {
   // Evidence: 0 is the only number (384 devices); all 29 kinds placed with it read PHASE_0, and
   // never another 階段, in the newer files.
   phase: { 0: "PHASE_0" },
-} satisfies Record<string, Record<number, string>>;
-
-const phases = ["PHASE_0", "PHASE_1", "PHASE_2"] as const;
+} satisfies Record<Exclude<NumericEnumField, "difficultyMask">, Record<number, string>>;
 
 /** Fields with a closed list of names: any other name is unknown too. */
 const knownNames: { [F in keyof Named]: readonly string[] } = {
@@ -148,8 +155,6 @@ export function maskNames(mask: RawEnum): string[] {
   if (typeof mask === "number") return maskFlags.filter(([bit]) => mask & bit).map(([, n]) => n);
   return mask.split(/[\s,|]+/).filter(Boolean);
 }
-
-export type NumericEnumField = keyof typeof numericEnums | "difficultyMask";
 
 /**
  * Called once per enum value with no known name: a number, or a name the level model does not
@@ -354,9 +359,10 @@ function maskDifficulties(mask: RawEnum): Difficulty[] {
   return allDifficulties.filter((d) => names.includes(d));
 }
 
-function convertModifier(raw: RawRune, onUnknown: UnknownEnumHandler): Modifier {
+function convertModifier(raw: RawRune, onUnknown: UnknownEnumHandler, gaps: DataGaps): Modifier {
   const mask = raw.difficultyMask;
   if (typeof mask === "number" && (mask & ~knownMaskBits) !== 0) onUnknown("difficultyMask", mask);
+  if (!isKnownModifierKey(raw.key)) gaps.add({ kind: "unknownModifier", key: raw.key });
   return {
     difficulties: maskDifficulties(mask),
     key: raw.key,
@@ -416,28 +422,51 @@ export type UnknownDeviceHandler = (key: string) => void;
 const warnUnknownDevice: UnknownDeviceHandler = (key) =>
   console.warn(`裝置 ${key} 不在擋路或不擋路清單(pipeline/deviceKinds.ts),當作不擋路`);
 
+const gapId = (gap: DataGap): string => {
+  switch (gap.kind) {
+    case "unknownEnum":
+      return JSON.stringify([gap.kind, gap.field, gap.value]);
+    case "hiddenGroupSourceMissing":
+      return JSON.stringify([gap.kind, gap.item]);
+    default:
+      return JSON.stringify([gap.kind, gap.key]);
+  }
+};
+
+/** A level's 資料缺口 in the order first met: one per kind and value, their devices merged. */
+class DataGaps {
+  private readonly byId = new Map<string, DataGap>();
+
+  add(gap: DataGap): void {
+    const known = this.byId.get(gapId(gap));
+    if (!known) this.byId.set(gapId(gap), gap);
+    else if ("devices" in known && "devices" in gap) {
+      known.devices = [...new Set([...known.devices, ...gap.devices])].sort((a, b) => a - b);
+    }
+  }
+
+  get list(): DataGap[] {
+    return [...this.byId.values()];
+  }
+}
+
+const quietDecode = enumDecoder(() => {});
+
+const phaseIndex: PhaseIndex = (phase) => {
+  const index = (phases as readonly string[]).indexOf(quietDecode("phase", phase));
+  return index < 0 ? undefined : index;
+};
+
 function convertDevices(
-  raw: RawLevel,
-  map: LevelMap,
+  tokens: RawTokenInst[],
   devices: DeviceCatalog,
+  effects: EffectContext,
   decode: Decode,
+  gaps: DataGaps,
   onUnknownDevice: UnknownDeviceHandler,
-  onUnknownRangeId: UnknownRangeIdHandler,
 ): Device[] {
-  const tokens = (raw.predefines?.tokenInsts ?? []).filter(
-    (t) => !devices.controllers.has(t.inst.characterKey),
-  );
   const unknown = new Set<string>();
-  const effects: EffectContext = {
-    tables: devices.effects,
-    map,
-    phaseIndex: (phase) => {
-      const index = (phases as readonly string[]).indexOf(decode("phase", phase));
-      return index < 0 ? undefined : index;
-    },
-    onUnknownRangeId,
-  };
-  return tokens.map((token) => {
+  return tokens.map((token, index) => {
     const { alias, inst, position, hidden } = token;
     const key = inst.characterKey;
     const direction = decode("direction", token.direction);
@@ -446,6 +475,8 @@ function convertDevices(
       unknown.add(key);
       onUnknownDevice(key);
     }
+    const effect = deviceEffect(effects, token, direction);
+    if (effect.unclear) gaps.add({ kind: "unclearEffect", key, devices: [index as DeviceIndex] });
     const info = devices.info.get(key);
     return {
       alias,
@@ -457,7 +488,7 @@ function convertDevices(
       name: info?.name ?? key,
       description: info?.description ?? null,
       image: null,
-      effectCells: effectCells(effects, token, direction),
+      effectCells: effect.cells,
     };
   });
 }
@@ -491,7 +522,25 @@ export function convertLevel(
     onUnknownRangeId = warnUnknownRangeId,
   }: ConvertOptions = {},
 ): Level {
-  const decode = enumDecoder(onUnknownEnum);
+  const tokens = (raw.predefines?.tokenInsts ?? []).filter(
+    (t) => !devices.controllers.has(t.inst.characterKey),
+  );
+  const devicesOf = (key: string) =>
+    tokens.flatMap((t, i) => (t.inst.characterKey === key ? [i as DeviceIndex] : []));
+  const gaps = new DataGaps();
+  const onUnknownValue: UnknownEnumHandler = (field, value) => {
+    if (isGapEnumField(field)) gaps.add({ kind: "unknownEnum", field, value });
+    onUnknownEnum(field, value);
+  };
+  const onUnknownBlocker: UnknownDeviceHandler = (key) => {
+    gaps.add({ kind: "unknownBlocker", key, devices: devicesOf(key) });
+    onUnknownDevice(key);
+  };
+  const onUnknownEffectRangeId: UnknownRangeIdHandler = (rangeId, key) => {
+    gaps.add({ kind: "unclearEffect", key, devices: devicesOf(key) });
+    onUnknownRangeId(rangeId, key);
+  };
+  const decode = enumDecoder(onUnknownValue);
   const route = (r: RawRoute | null) => convertRoute(r, decode);
   const fragment = (f: { preDelay: number; actions: RawAction[] }): Fragment => ({
     preDelay: f.preDelay,
@@ -512,10 +561,21 @@ export function convertLevel(
     .filter((a) => isSpawn(a) && !listed.has(a.key) && catalog.levels.has(a.key))
     .map((a): RawEnemyDbRef => ({ useDb: true, id: a.key, level: 0, overwrittenData: null }));
   const map = convertMap(raw.mapData, decode);
+  const effects: EffectContext = {
+    tables: devices.effects,
+    map,
+    phaseIndex,
+    onUnknownPhase: (phase) => onUnknownValue("phase", phase),
+    onUnknownRangeId: onUnknownEffectRangeId,
+  };
+  const tags = hiddenGroupTags(raw);
+  for (const { item, name } of levelSkippedHiddenGroupSources(hiddenGroupSources, levelId, tags)) {
+    gaps.add({ kind: "hiddenGroupSourceMissing", item, name });
+  }
   return {
     levelId,
     options: { characterLimit, maxLifePoint, initialCost, maxCost, moveMultiplier },
-    modifiers: (raw.runes ?? []).map((r) => convertModifier(r, onUnknownEnum)),
+    modifiers: (raw.runes ?? []).map((r) => convertModifier(r, onUnknownValue, gaps)),
     map,
     routes: (raw.routes ?? []).map(route),
     extraRoutes: (raw.extraRoutes ?? []).map(route),
@@ -529,8 +589,9 @@ export function convertLevel(
     enemies: Object.fromEntries(
       [...refs, ...branchOnly].map((ref) => [ref.id, resolveEnemy(catalog, ref, decode)]),
     ),
-    devices: convertDevices(raw, map, devices, decode, onUnknownDevice, onUnknownRangeId),
-    hiddenGroupSources: levelHiddenGroupSources(hiddenGroupSources, levelId, hiddenGroupTags(raw)),
+    devices: convertDevices(tokens, devices, effects, decode, gaps, onUnknownBlocker),
+    hiddenGroupSources: levelHiddenGroupSources(hiddenGroupSources, levelId, tags),
+    dataGaps: gaps.list,
   };
 }
 

@@ -85,6 +85,7 @@ function field(waves: Wave[], device: Partial<Device> = {}): Level {
     ],
     extraRoutes: [],
     hiddenGroupSources: {},
+    dataGaps: [],
     branches: [],
     devices: [{ ...stone, ...device }],
     waves,

@@ -5,16 +5,23 @@ import {
 } from "../src/level/index.ts";
 import { topicLevelIds, type RawRoguelikeTopic, type RawRoguelikeTopicTable } from "./raw.ts";
 
+type ThemeId = string;
+type HiddenGroupTag = string;
+
 export interface HiddenGroupSourceCatalog {
-  /** Level file name (no directory, lower case) -> the id of the theme whose stages use it. */
-  themeOfLevel: Map<string, string>;
-  /** Theme id -> 隱藏組 tag -> its sources, in theme-table order. */
-  byTheme: Map<string, Map<string, HiddenGroupSource[]>>;
+  /** Level file name (no directory, lower case) -> the theme whose stages use it. */
+  themeOfLevel: Map<string, ThemeId>;
+  /** Sources in theme-table order. */
+  byTheme: Map<ThemeId, Map<HiddenGroupTag, HiddenGroupSource[]>>;
+  skippedByTheme: Map<ThemeId, Map<HiddenGroupTag, SkippedHiddenGroupSource[]>>;
 }
+
+export type SkippedHiddenGroupSource = Pick<HiddenGroupSource, "item" | "name">;
 
 export const noHiddenGroupSources: HiddenGroupSourceCatalog = {
   themeOfLevel: new Map(),
   byTheme: new Map(),
+  skippedByTheme: new Map(),
 };
 
 /** Theme tables name levels in mixed case ("Obt/Roguelike/RO4/level_rogue4_1-2"). */
@@ -36,35 +43,42 @@ const hiddenGroupSourceKinds: readonly string[] = [
 const isHiddenGroupSourceKind = (kind: string): kind is HiddenGroupSourceKind =>
   hiddenGroupSourceKinds.includes(kind);
 
+const add = <T>(byTag: Map<HiddenGroupTag, T[]>, tag: HiddenGroupTag, value: T) =>
+  byTag.set(tag, [...(byTag.get(tag) ?? []), value]);
+
 function themeSources(
   cn: RawRoguelikeTopic | undefined,
   tw: RawRoguelikeTopic | undefined,
   onUnknownKind: UnknownHiddenGroupSourceKindHandler,
-): Map<string, HiddenGroupSource[]> {
-  const byTag = new Map<string, HiddenGroupSource[]>();
+): {
+  byTag: Map<HiddenGroupTag, HiddenGroupSource[]>;
+  skippedByTag: Map<HiddenGroupTag, SkippedHiddenGroupSource[]>;
+} {
+  const byTag = new Map<HiddenGroupTag, HiddenGroupSource[]>();
+  const skippedByTag = new Map<HiddenGroupTag, SkippedHiddenGroupSource[]>();
   const ids = new Set([...Object.keys(cn?.relics ?? {}), ...Object.keys(tw?.relics ?? {})]);
   for (const item of ids) {
     const relic = cn?.relics[item] ?? tw!.relics[item]!;
     const info = tw?.items[item] ?? cn?.items[item];
-    if (!info || !isHiddenGroupSourceKind(info.type)) {
-      if (relic.buffs.some((b) => hiddenGroupSwitch(b.key)))
-        onUnknownKind(item, info?.type ?? null);
-      continue;
-    }
-    const { name, type: kind } = info;
+    const known = info && isHiddenGroupSourceKind(info.type) ? info : null;
+    let skipped = false;
     for (const buff of relic.buffs) {
       const switched = hiddenGroupSwitch(buff.key);
       if (!switched) continue;
       const tags = buff.blackboard
         .filter((b) => b.key === "key")
         .flatMap((b) => (b.valueStr ?? "").split("|"));
-      for (const tag of tags) {
-        const source: HiddenGroupSource = { item, opens: switched === "open", name, kind };
-        byTag.set(tag, [...(byTag.get(tag) ?? []), source]);
+      if (!known) {
+        if (!skipped) onUnknownKind(item, info?.type ?? null);
+        skipped = true;
+        for (const tag of tags) add(skippedByTag, tag, { item, name: info?.name ?? item });
+        continue;
       }
+      const { name, type: kind } = known;
+      for (const tag of tags) add(byTag, tag, { item, opens: switched === "open", name, kind });
     }
   }
-  return byTag;
+  return { byTag, skippedByTag };
 }
 
 export function buildHiddenGroupSourceCatalog(
@@ -72,22 +86,25 @@ export function buildHiddenGroupSourceCatalog(
   tw: RawRoguelikeTopicTable,
   onUnknownKind: UnknownHiddenGroupSourceKindHandler = warnUnknownHiddenGroupSourceKind,
 ): HiddenGroupSourceCatalog {
-  const themeOfLevel = new Map<string, string>();
-  const byTheme = new Map<string, Map<string, HiddenGroupSource[]>>();
+  const themeOfLevel: HiddenGroupSourceCatalog["themeOfLevel"] = new Map();
+  const byTheme: HiddenGroupSourceCatalog["byTheme"] = new Map();
+  const skippedByTheme: HiddenGroupSourceCatalog["skippedByTheme"] = new Map();
   for (const theme of new Set([...Object.keys(cn.details), ...Object.keys(tw.details)])) {
     const [cnTopic, twTopic] = [cn.details[theme], tw.details[theme]];
-    byTheme.set(theme, themeSources(cnTopic, twTopic, onUnknownKind));
+    const { byTag, skippedByTag } = themeSources(cnTopic, twTopic, onUnknownKind);
+    byTheme.set(theme, byTag);
+    skippedByTheme.set(theme, skippedByTag);
     for (const id of cnTopic ? topicLevelIds(cnTopic) : []) themeOfLevel.set(fileName(id), theme);
   }
-  return { themeOfLevel, byTheme };
+  return { themeOfLevel, byTheme, skippedByTheme };
 }
 
 /** The sources of `tags` in the theme of the level `levelId` names; tags without one are absent. */
 export function levelHiddenGroupSources(
   catalog: HiddenGroupSourceCatalog,
   levelId: string,
-  tags: Iterable<string>,
-): Record<string, HiddenGroupSource[]> {
+  tags: Iterable<HiddenGroupTag>,
+): Record<HiddenGroupTag, HiddenGroupSource[]> {
   const theme = catalog.themeOfLevel.get(fileName(levelId));
   const sources = theme === undefined ? undefined : catalog.byTheme.get(theme);
   if (!sources) return {};
@@ -97,4 +114,15 @@ export function levelHiddenGroupSources(
       return found ? [[tag, found]] : [];
     }),
   );
+}
+
+/** The skipped items that switch `tags` in the theme of the level `levelId` names, once per tag. */
+export function levelSkippedHiddenGroupSources(
+  catalog: HiddenGroupSourceCatalog,
+  levelId: string,
+  tags: Iterable<HiddenGroupTag>,
+): SkippedHiddenGroupSource[] {
+  const theme = catalog.themeOfLevel.get(fileName(levelId));
+  const skipped = theme === undefined ? undefined : catalog.skippedByTheme.get(theme);
+  return skipped ? [...tags].flatMap((tag) => skipped.get(tag) ?? []) : [];
 }

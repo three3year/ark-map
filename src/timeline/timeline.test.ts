@@ -188,6 +188,7 @@ describe("movement model v0", () => {
       ],
       extraRoutes: [],
       hiddenGroupSources: {},
+      dataGaps: [],
       branches: [],
       devices: [],
       waves: [

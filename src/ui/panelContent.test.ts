@@ -4,6 +4,9 @@ import { markedSwitches, spawnPlan } from "../timeline/index.ts";
 import {
   variantModifiers,
   type Action,
+  type DataGap,
+  type DeviceIndex,
+  type GapEnumField,
   type Difficulty,
   type Level,
   type Modifier,
@@ -13,6 +16,8 @@ import {
   branchLabel,
   candidateLabel,
   conditionalText,
+  dataGapTooltip,
+  deviceDataGapLines,
   hiddenGroupText,
   levelNumbers,
   modifierLines,
@@ -693,5 +698,146 @@ describe("攻擊範圍", () => {
     const crossbow = loadFixtureLevel("level_main_04-04").enemies["enemy_1012_dcross"]!;
     expect(attackRadius({ ...crossbow, rangeRadius: 0 }, [])).toBeNull();
     expect(attackRadius({ ...crossbow, rangeRadius: -1 }, [])).toBeNull();
+  });
+});
+
+describe("資料缺口", () => {
+  const unknownCrates = (): Level => ({
+    ...loadFixtureLevel("level_act16d5_ex06"),
+    dataGaps: [
+      { kind: "unknownBlocker", key: "trap_001_crate", devices: [0, 1, 2] as DeviceIndex[] },
+    ],
+  });
+
+  it("擋路未確認 only: the opening line, then 可能影響敵人位置 with one line, no 只影響顯示", () => {
+    expect(dataGapTooltip(unknownCrates())).toEqual({
+      intro: "資料缺口:本站還不認得的資料,先用預設處理,相關結果可能不準。",
+      groups: [{ title: "可能影響敵人位置", items: ["是否擋路未確認:障礙物(當作不擋路)"] }],
+    });
+  });
+
+  it("不認得的列舉值: the action, checkpoint and terrain fields have their own lines; buildable, height and enemy level types only affect display", () => {
+    const enumGap = (field: GapEnumField, value: number | string): DataGap => ({
+      kind: "unknownEnum",
+      field,
+      value,
+    });
+    const level = unknownCrates();
+    level.dataGaps = [
+      enumGap("heightType", 5),
+      enumGap("actionType", "SUMMON"),
+      ...level.dataGaps,
+      enumGap("checkpointType", 7),
+      enumGap("passableMask", 9),
+      enumGap("buildableType", 9),
+      enumGap("enemyMotion", 7),
+      enumGap("enemyLevelType", 2),
+      enumGap("difficultyMask", 4),
+    ];
+    expect(dataGapTooltip(level)?.groups).toEqual([
+      {
+        title: "可能影響敵人位置",
+        items: [
+          "是否擋路未確認:障礙物(當作不擋路)",
+          "不認得的動作類型:SUMMON(略過這個動作)",
+          "不認得的檢查點類型:7",
+          "不認得的地形通行設定:9(當作不能走)",
+          "不認得的資料:enemyMotion = 7",
+          "不認得的資料:difficultyMask = 4",
+        ],
+      },
+      {
+        title: "只影響顯示",
+        items: [
+          "不認得的資料:heightType = 5",
+          "不認得的資料:buildableType = 9",
+          "不認得的資料:enemyLevelType = 2",
+        ],
+      },
+    ]);
+  });
+
+  it("隱藏組來源缺漏 goes under 只影響顯示, after 可能影響敵人位置, by its item's name", () => {
+    const level = unknownCrates();
+    level.dataGaps = [
+      { kind: "hiddenGroupSourceMissing", item: "rogue_6_relic_final_7", name: "谒日之祈" },
+      ...level.dataGaps,
+    ];
+    expect(dataGapTooltip(level)?.groups).toEqual([
+      { title: "可能影響敵人位置", items: ["是否擋路未確認:障礙物(當作不擋路)"] },
+      { title: "只影響顯示", items: ["隱藏組來源缺漏:谒日之祈"] },
+    ]);
+    expect(deviceDataGapLines(level, 1 as DeviceIndex)).toEqual(["是否擋路未確認(當作不擋路)"]);
+  });
+
+  it("a level with none has no tooltip", () => {
+    expect(dataGapTooltip(loadFixtureLevel("level_act16d5_ex06"))).toBeNull();
+  });
+
+  it("a selected device a 擋路未確認 lists gets its line", () => {
+    expect(deviceDataGapLines(unknownCrates(), 1 as DeviceIndex)).toEqual([
+      "是否擋路未確認(當作不擋路)",
+    ]);
+  });
+
+  it("a selected device no 資料缺口 lists gets none, though it shares their key", () => {
+    const level = unknownCrates();
+    level.dataGaps = [
+      { kind: "unknownBlocker", key: "trap_001_crate", devices: [0] as DeviceIndex[] },
+    ];
+    expect(deviceDataGapLines(level, 2 as DeviceIndex)).toEqual([]);
+    expect(deviceDataGapLines(loadFixtureLevel("level_act16d5_ex06"), 0 as DeviceIndex)).toEqual(
+      [],
+    );
+  });
+
+  const unclearCrate = (): Level => {
+    const level = unknownCrates();
+    level.dataGaps = [
+      { kind: "unclearEffect", key: "trap_001_crate", devices: [1] as DeviceIndex[] },
+      ...level.dataGaps,
+    ];
+    return level;
+  };
+
+  it("作用範圍不明 goes under 只影響顯示, after 可能影響敵人位置", () => {
+    expect(dataGapTooltip(unclearCrate())!.groups).toEqual([
+      { title: "可能影響敵人位置", items: ["是否擋路未確認:障礙物(當作不擋路)"] },
+      { title: "只影響顯示", items: ["作用範圍不明:障礙物"] },
+    ]);
+  });
+
+  it("作用範圍不明 alone: only 只影響顯示", () => {
+    const level = unclearCrate();
+    level.dataGaps = level.dataGaps.filter((g) => g.kind === "unclearEffect");
+    expect(dataGapTooltip(level)!.groups).toEqual([
+      { title: "只影響顯示", items: ["作用範圍不明:障礙物"] },
+    ]);
+  });
+
+  it("a selected device a 作用範圍不明 lists gets its line; one of the same key it does not list gets none", () => {
+    const level = unclearCrate();
+    level.dataGaps = level.dataGaps.filter((g) => g.kind === "unclearEffect");
+    expect(deviceDataGapLines(level, 1 as DeviceIndex)).toEqual(["作用範圍不明"]);
+    expect(deviceDataGapLines(level, 2 as DeviceIndex)).toEqual([]);
+  });
+
+  it("a selected device both list gets both lines", () => {
+    expect(deviceDataGapLines(unclearCrate(), 1 as DeviceIndex)).toEqual([
+      "是否擋路未確認(當作不擋路)",
+      "作用範圍不明",
+    ]);
+  });
+
+  it("不認得的難度修正: under 可能影響敵人位置 by its raw key, after 擋路未確認; no device line", () => {
+    const level = unknownCrates();
+    level.dataGaps = [{ kind: "unknownModifier", key: "made_up_buff" }, ...level.dataGaps];
+    expect(dataGapTooltip(level)?.groups).toEqual([
+      {
+        title: "可能影響敵人位置",
+        items: ["是否擋路未確認:障礙物(當作不擋路)", "不認得的難度修正:made_up_buff"],
+      },
+    ]);
+    expect(deviceDataGapLines(level, 0 as DeviceIndex)).toEqual(["是否擋路未確認(當作不擋路)"]);
   });
 });

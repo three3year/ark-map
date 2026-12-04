@@ -3,15 +3,21 @@ import {
   deviceActionKind,
   enemyAttributeFields,
   hiddenGroupSwitch,
+  indexedDevices,
   isKnownModifierKey,
   isSpawn,
   type Action,
   type BlackboardEntry,
   type Branch,
+  type DataGap,
+  type DataGapKind,
+  type DeviceDataGap,
+  type DeviceIndex,
   type Difficulty,
   type EnemyAttributeField,
   type EnemyAttributeFields,
   type EnemyRef,
+  type GapEnumField,
   type Level,
   type LevelOptions,
   type Modifier,
@@ -535,3 +541,82 @@ export const levelNumbers = (options: LevelOptions): string =>
     [strings.initialCost, options.initialCost],
     [strings.maxCost, options.maxCost],
   ]);
+
+const dataGapGroups = ["movement", "display"] as const;
+
+export type DataGapGroup = (typeof dataGapGroups)[number];
+
+/** Each kind's group, in the order a group lists them. */
+const dataGapKinds: Record<DataGapKind, DataGapGroup> = {
+  unknownBlocker: "movement",
+  unknownEnum: "movement",
+  unclearEffect: "display",
+  unknownModifier: "movement",
+  hiddenGroupSourceMissing: "display",
+};
+
+const kindOrder = Object.keys(dataGapKinds) as DataGapKind[];
+
+const displayOnlyEnumFields: ReadonlySet<GapEnumField> = new Set([
+  "buildableType",
+  "heightType",
+  "enemyLevelType",
+]);
+
+const dataGapGroup = (gap: DataGap): DataGapGroup =>
+  gap.kind === "unknownEnum" && displayOnlyEnumFields.has(gap.field)
+    ? "display"
+    : dataGapKinds[gap.kind];
+
+const byKind = (gaps: readonly DataGap[]) =>
+  [...gaps].sort((a, b) => kindOrder.indexOf(a.kind) - kindOrder.indexOf(b.kind));
+
+const gapDeviceName = (level: Level, { key, devices }: DeviceDataGap): string =>
+  indexedDevices(level).find(({ index }) => devices.includes(index))?.device.name ?? key;
+
+function dataGapText(level: Level, gap: DataGap): string {
+  const items = strings.dataGapItems;
+  switch (gap.kind) {
+    case "unknownBlocker":
+      return items.unknownBlocker(gapDeviceName(level, gap));
+    case "unknownEnum": {
+      const { field, value } = gap;
+      return field === "actionType" || field === "checkpointType" || field === "passableMask"
+        ? items[field](value)
+        : items.unknownEnum(field, value);
+    }
+    case "unclearEffect":
+      return items.unclearEffect(gapDeviceName(level, gap));
+    case "unknownModifier":
+      return items.unknownModifier(gap.key);
+    case "hiddenGroupSourceMissing":
+      return items.hiddenGroupSourceMissing(gap.name);
+  }
+}
+
+export interface DataGapTooltipGroup {
+  title: string;
+  items: string[];
+}
+
+export interface DataGapTooltip {
+  intro: string;
+  groups: DataGapTooltipGroup[];
+}
+
+export function dataGapTooltip(level: Level): DataGapTooltip | null {
+  if (level.dataGaps.length === 0) return null;
+  const gaps = byKind(level.dataGaps);
+  const groups = dataGapGroups.flatMap((group) => {
+    const items = gaps
+      .filter((gap) => dataGapGroup(gap) === group)
+      .map((gap) => dataGapText(level, gap));
+    return items.length > 0 ? [{ title: strings.dataGapGroups[group], items }] : [];
+  });
+  return { intro: strings.dataGapIntro, groups };
+}
+
+export const deviceDataGapLines = (level: Level, index: DeviceIndex): string[] =>
+  byKind(level.dataGaps).flatMap((gap) =>
+    "devices" in gap && gap.devices.includes(index) ? [strings.deviceDataGaps[gap.kind]] : [],
+  );
