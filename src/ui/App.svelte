@@ -22,7 +22,7 @@
   import { levelView, sameView } from "./levelView.ts";
   import { ceilTenth, roundTenth } from "./playback.ts";
   import { formatHash, parseHash, type LevelRoute, type Route } from "./route.ts";
-  import { recordScroll, savedScroll } from "./scrollMemory.ts";
+  import { recordScroll, showEntry } from "./scrollMemory.ts";
   import StageList from "./StageList.svelte";
   import { strings } from "./strings.ts";
   import { tick, type Snippet } from "svelte";
@@ -67,7 +67,7 @@
   $effect(() => {
     const onHashChange = async () => {
       followHash(location.hash);
-      const saved = savedScroll();
+      const saved = showEntry();
       if (saved === undefined) return;
       await tick();
       scrollTo(0, saved);
