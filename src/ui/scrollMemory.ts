@@ -17,12 +17,22 @@ function entryKey(): string {
   return fresh;
 }
 
-/** Note where the current history entry is scrolled; call on every scroll. */
+/*
+ * The entry whose page is on screen. History moves before the page does: a scroll still pending
+ * from the page being left must not land on the entry being returned to.
+ */
+let shownKey = entryKey();
+
+/** Note where the page on screen is scrolled; call on every scroll. */
 export function recordScroll() {
-  positions.set(entryKey(), scrollY);
+  positions.set(shownKey, scrollY);
 }
 
-/** Where the current history entry was last scrolled; undefined for one not seen before. */
-export function savedScroll(): number | undefined {
-  return positions.get(entryKey());
+/**
+ * Take the current history entry as the page on screen; call when the page follows the URL.
+ * Returns where that entry was last scrolled, undefined for one not seen before.
+ */
+export function showEntry(): number | undefined {
+  shownKey = entryKey();
+  return positions.get(shownKey);
 }
